@@ -11,7 +11,7 @@ function vnKarte(o, d) {
   return `<section class="karte" id="vn-karte"><h3>↔ Vorher / Nachher</h3>
     ${vorher ? `<div class="vn" id="vn"><img class="vn-vorher" src="${vorher}" alt="Vorher"><div class="vn-nachher" style="clip-path:inset(0 0 0 ${VN.pos}%)"><img id="vn-nachher" alt="Nachher" src="${VN.bild && VN.key === o.id + (losStatus(o).sel || 0) + o.stil ? VN.bild : ''}"></div><div class="vn-linie" style="left:${VN.pos}%"></div><span class="vn-l">Vorher</span><span class="vn-r">Nachher</span>
         <input type="range" min="0" max="100" value="${VN.pos}" data-ein="vnPos" data-sofort="1" aria-label="Vorher Nachher"></div>
-      <div class="zeile wrap">${o.raumFotoLeer ? `<button class="chip" data-akt="vnLeerWeg" ${d}>Original-Foto nehmen</button>` : ''}<button class="chip" data-akt="radStart" ${d}>🧽 Möbel auf dem Foto wegradieren</button>${dateiKnopf('Anderes Foto', 'vnFoto', d.includes('data-p') ? { p: d.match(/data-p="([^"]*)"/)[1] } : { r: d.match(/data-r="([^"]*)"/)[1] }, { klasse: 'chip-knopf' })}<button class="chip" data-akt="vnSpeichern">⬇ Nachher-Bild speichern</button></div>`
+      <div class="zeile wrap">${o.raumFotoLeer ? `<button class="chip" data-akt="vnLeerWeg" ${d}>Original-Foto nehmen</button>` : ''}<button class="chip" data-akt="radStart" ${d}>${sym('radierer')}Möbel auf dem Foto wegradieren</button>${dateiKnopf('Anderes Foto', 'vnFoto', d.includes('data-p') ? { p: d.match(/data-p="([^"]*)"/)[1] } : { r: d.match(/data-r="([^"]*)"/)[1] }, { klasse: 'chip-knopf' })}<button class="chip" data-akt="vnSpeichern">⬇ Nachher-Bild speichern</button></div>`
     : `<p class="klein">Mach ein Foto von deinem Raum, wie er jetzt ist – dann siehst du mit dem Schieberegler Vorher und Nachher.</p>${dateiKnopf('Foto vom Raum', 'vnFoto', d.includes('data-p') ? { p: d.match(/data-p="([^"]*)"/)[1] } : { r: d.match(/data-r="([^"]*)"/)[1] }, { icon: ICON.kamera || '', klasse: 'voll' })}`}
   </section>`;
 }
@@ -37,7 +37,7 @@ function radZeigen() {
     <p class="klein">Mit dem Finger über die Möbel malen, die weg sollen (rot). Dann „Radieren“.</p>
     <div class="mf-buehne"><canvas id="rad-flaeche"></canvas></div>
     <label class="feld">Pinselgröße<input type="range" id="rad-pinsel" min="10" max="80" value="34"></label>
-    <div class="zeile wrap"><button class="btn" data-akt="radLos">🧽 Radieren</button><button class="btn hell" data-akt="radNeu">Maske löschen</button><button class="btn hell" data-akt="radKI">✨ Mit KI (besser)</button></div>
+    <div class="zeile wrap"><button class="btn" data-akt="radLos">${sym('radierer')}Radieren</button><button class="btn hell" data-akt="radNeu">Maske löschen</button><button class="btn hell" data-akt="radKI">${sym('funkeln')}Mit KI (besser)</button></div>
     <p class="klein grau">Im Gerät: gut für Wände und Böden mit ruhigem Muster. Fotorealistisch (Holzmaserung, Licht, Schatten) mit dem KI-Server.</p></div>`;
   const cv = document.getElementById('rad-flaeche'), img = RAD.img, Wd = Math.min(ov.querySelector('.fk-blatt').clientWidth - 32, 700), k = Math.min(1, 900 / Math.max(img.width, img.height));
   cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.style.width = Wd + 'px'; cv.style.height = Wd * cv.height / cv.width + 'px';
@@ -89,7 +89,7 @@ function aehnlichZeigen(name, spec, foto) {
   let ov = document.getElementById('ae-overlay'); if (!ov) { ov = document.createElement('div'); ov.id = 'ae-overlay'; ov.className = 'fk-overlay an'; ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); }); document.body.appendChild(ov); }
   ov.innerHTML = `<div class="fk-blatt" style="transform:none"><div class="zeile"><h2 style="flex:1;margin:0">Ähnliches finden</h2><button class="fk-zu" data-akt="aeZu" aria-label="Schließen">✕</button></div>
     <p class="klein"><b>${esc(name)}</b>${spec ? ` · ${spec[2]} × ${spec[3]} × ${spec[4]} cm` : ''}</p>
-    ${foto ? `<button class="mk-foto-knopf" data-akt="aeLens"><span>🔍</span><span><b>Per Foto suchen (Google Lens)</b><small>Foto teilen → „Google Lens“ wählen – findet genau dieses Möbel und ähnliche in Shops</small></span></button>` : ''}
+    ${foto ? `<button class="mk-foto-knopf" data-akt="aeLens"><span>${sym('lupe')}</span><span><b>Per Foto suchen (Google Lens)</b><small>Foto teilen → „Google Lens“ wählen – findet genau dieses Möbel und ähnliche in Shops</small></span></button>` : ''}
     <div class="unter">In Shops suchen</div><div class="mk-liste">${SHOPS.map(([n, f]) => `<a class="mk-item" href="${f(q)}" target="_blank" rel="noopener noreferrer"><span style="flex:1"><b>${n}</b><small>„${esc(decodeURIComponent(q))}“</small></span><span class="mk-plus">↗</span></a>`).join('')}</div>
     <p class="klein grau">Tipp: Maße im Shop vergleichen – die App prüft danach, ob es in deinen Raum passt. Preisvergleich direkt in der App kommt mit dem Server.</p></div>`;
   ov._foto = foto; ov._name = name;
@@ -105,5 +105,5 @@ AKT.aeLens = async () => {
 const aeAltTeil = AKT.studioTeil;
 AKT.studioTeil = (d) => {
   const o = studioObj(d), t = (losStatus(o).fotoTeile || {})[d.n], spec = EXTRA_SPECS[d.n] || (typeof specFuer === 'function' ? specFuer(o, d.n) : null);
-  dialog('„' + d.n + '“', [['🛒 Ähnliches finden / kaufen', () => aehnlichZeigen(d.n, spec, t ? t.foto : null)], ['Ändern …', () => setTimeout(() => aeAltTeil(d), 50)], ['Abbrechen', null]]);
+  dialog('„' + d.n + '“', [['Ähnliches finden / kaufen', () => aehnlichZeigen(d.n, spec, t ? t.foto : null)], ['Ändern …', () => setTimeout(() => aeAltTeil(d), 50)], ['Abbrechen', null]]);
 };

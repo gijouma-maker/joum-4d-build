@@ -27,3 +27,24 @@ Object.assign(ICON, {
 });
 /* überall gleich: Start, Mehr, Garten, Einkauf */
 ICON.start = ICON.smartHome; ICON.mehr = ICON.menue; ICON.baum = ICON.baeume; ICON.korb = ICON.wagen;
+
+/* Einheitliche Linien-Symbole statt Emojis: sym('name') → kleines SVG in Textfarbe (passt zu ICON) */
+const SYM_PFADE = {
+  blitz: 'M13 2 4 14h7l-1 8 9-12h-7z', tropfen: 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z', wind: 'M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7',
+  tv: 'M3 6h18v11H3zM8 21h8M12 17v4', stecker: 'M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0zM12 17v5', birne: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.6 1 2.5h6c0-.9.2-1.7 1-2.5A6 6 0 0 0 12 3z',
+  mond: 'M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z', dokument: 'M6 2h8l4 4v16H6zM14 2v4h4M9 12h6M9 16h6', winkel: 'M4 20V4l16 16zM8 16v-4l4 4z',
+  kran: 'M4 22V4h12M4 4l4 4M16 4v6M14 10h4v3h-4zM2 22h8', dusche: 'M4 20V8a4 4 0 0 1 8 0M10 8h4M12 11v1M15 12v1M9 12v1M12 15v1M15 16v1M9 16v1',
+  ziegel: 'M3 5h18v14H3zM3 10h18M3 15h18M9 5v5M15 10v5M9 15v4', fliesen: 'M4 4h16v16H4zM12 4v16M4 12h16', haus: 'M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6',
+  blatt: 'M5 19C5 10 11 5 20 4c0 9-5 15-14 15zM5 19l7-7', frage: 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 18h.01M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z',
+  radierer: 'M16 3 21 8 10 19H5l-2-2a2 2 0 0 1 0-3zM13 6l5 5M10 19h11', funkeln: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z',
+  lupe: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5', wagen: 'M3 4h2l2.5 11h11L21 7H6.5M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM17 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
+  dach: 'M2 14 12 5l10 9M5 12v7h14v-7', euro: 'M17 6.5A7 7 0 1 0 17 17.5M4 10h9M4 14h9', sprechblase: 'M4 5h16v11H9l-5 4z',
+  lineal: 'M3 16 16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2', kamera: 'M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  schere: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.5 7.5 20 19M8.5 16.5 20 5', stift: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',
+  saege: 'M3 17 17 3l4 4L7 21zM7 13l1.5 1.5M10 10l1.5 1.5M13 7l1.5 1.5', auge: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1', daumenHoch: 'M7 11v9H4v-9zM7 11l4-8a2 2 0 0 1 2 2v4h6a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.8 20H7',
+  daumenRunter: 'M7 13V4H4v9zM7 13l4 8a2 2 0 0 0 2-2v-4h6a2 2 0 0 0 2-2.3l-1.2-7A2 2 0 0 0 17.8 4H7', warn: 'M12 3 2 20h20zM12 10v5M12 18h.01',
+  pause: 'M8 5v14M16 5v14', person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0', lautsprecher: 'M4 9h4l5-4v14l-5-4H4zM17 9a4 4 0 0 1 0 6',
+  verschieben: 'M12 3v18M3 12h18M12 3 9 6M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3'
+};
+function sym(n, k) { const p = SYM_PFADE[n]; if (!p) return ''; return `<svg class="sym${k ? ' ' + k : ''}" viewBox="0 0 24 24" width="1.1em" height="1.1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>`; }

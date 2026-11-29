@@ -36,7 +36,7 @@ route('druck', (_, q) => {
     try { const d = JSON.parse(img.dataset.druck3d), o = studioObj(d), { v } = studioAktuell(d), c = JSON.parse(JSON.stringify(o)); c.plan = v.plan; c.flaechen = typeof flaechen === 'function' ? flaechen(o) : null; if (typeof dekoAnwenden === 'function') dekoAnwenden(o, c); window.GRUPPEN_FARBE_3D = GRUPPEN_FARBE; img.src = raumBild(c, stilMix(o).stil); } catch (e) { img.remove(); }
   })).catch(() => {}));
   return `<div class="druck">
-    <div class="druck-leiste nicht-drucken"><button class="btn hell" data-akt="druckZurueck">← Zurück</button><button class="btn" data-akt="druckenJetzt">📄 Als PDF speichern / Drucken</button></div>
+    <div class="druck-leiste nicht-drucken"><button class="btn hell" data-akt="druckZurueck">← Zurück</button><button class="btn" data-akt="druckenJetzt">${sym('dokument')}Als PDF speichern / Drucken</button></div>
     <p class="klein nicht-drucken grau">Im Druckfenster „Als PDF speichern“ wählen – dann kannst du die Datei per WhatsApp oder E-Mail an Handwerker schicken.</p>
     <header class="dr-kopf"><b>Joum 4D Build</b> · Plan. Bau. Fertig.<h1>${esc(name)}</h1><span>${new Date().toLocaleDateString('de-DE')} · ${teile.length} Raum/Räume${q.w ? ' · ' + zahl(wohnung().raeume.reduce((s, w) => s + wMasse(w).B * wMasse(w).T / 10000, 0), 1) + ' m² Wohnfläche' : ''}</span></header>
     ${q.w ? `<section class="druck-raum"><h2>Grundriss Wohnung</h2><div class="dr-plan">${(WCACHE = {}, wohnungSVG())}</div></section>` : ''}

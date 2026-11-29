@@ -6,14 +6,14 @@
 
 const FF = { provision: 0.2, antwortStunden: 48, demo: true };
 const FACH = [
-  { id: 'architekt', name: 'Architekt/in', icon: '📐', bsp: 'Darf die Wand raus? Wie teile ich den Raum am besten auf?' },
-  { id: 'statik', name: 'Statiker/in', icon: '🏗️', bsp: 'Ist das eine tragende Wand? Hält die Decke den Durchbruch?' },
-  { id: 'elektro', name: 'Elektriker/in', icon: '⚡', bsp: 'Reicht meine Sicherung für Herd und Backofen?' },
-  { id: 'sanitaer', name: 'Sanitär/Heizung', icon: '🚿', bsp: 'Reicht das Gefälle für die bodengleiche Dusche?' },
-  { id: 'trockenbau', name: 'Trockenbau/Ausbau', icon: '🧱', bsp: 'Welches Profil für die Zwischenwand mit Tür?' },
-  { id: 'fliesen', name: 'Fliesenleger/in', icon: '🔲', bsp: 'Kann ich auf die alten Fliesen drauf fliesen?' },
-  { id: 'dach', name: 'Dachdecker/in', icon: '🏠', bsp: 'Kann ich das Dach von innen dämmen?' },
-  { id: 'energie', name: 'Energieberater/in', icon: '🌱', bsp: 'Welche Dämmung bringt Förderung?' }
+  { id: 'architekt', name: 'Architekt/in', icon: 'winkel', bsp: 'Darf die Wand raus? Wie teile ich den Raum am besten auf?' },
+  { id: 'statik', name: 'Statiker/in', icon: 'kran', bsp: 'Ist das eine tragende Wand? Hält die Decke den Durchbruch?' },
+  { id: 'elektro', name: 'Elektriker/in', icon: 'blitz', bsp: 'Reicht meine Sicherung für Herd und Backofen?' },
+  { id: 'sanitaer', name: 'Sanitär/Heizung', icon: 'dusche', bsp: 'Reicht das Gefälle für die bodengleiche Dusche?' },
+  { id: 'trockenbau', name: 'Trockenbau/Ausbau', icon: 'ziegel', bsp: 'Welches Profil für die Zwischenwand mit Tür?' },
+  { id: 'fliesen', name: 'Fliesenleger/in', icon: 'fliesen', bsp: 'Kann ich auf die alten Fliesen drauf fliesen?' },
+  { id: 'dach', name: 'Dachdecker/in', icon: 'dach', bsp: 'Kann ich das Dach von innen dämmen?' },
+  { id: 'energie', name: 'Energieberater/in', icon: 'blatt', bsp: 'Welche Dämmung bringt Förderung?' }
 ];
 const PROFIS = [
   { id: 'pa1', name: 'Architektin Beispiel M.', fach: 'architekt', preis: 39, std: 24, sterne: 4.9, antworten: 212, siegel: ['Architektenkammer'] },
@@ -28,7 +28,7 @@ const PROFIS = [
   { id: 'pn1', name: 'Energieberatung Beispiel L.', fach: 'energie', preis: 25, std: 24, sterne: 4.9, antworten: 120, siegel: ['dena-Liste'] }
 ];
 const profiVon = (id) => PROFIS.find((x) => x.id === id) || (S.profi && S.profi.id === id ? S.profi : null);
-const fachVon = (id) => FACH.find((x) => x.id === id) || { name: id, icon: '❓' };
+const fachVon = (id) => FACH.find((x) => x.id === id) || { name: id, icon: 'frage' };
 function fragen() { return (S.fragen = S.fragen || []); }
 const FN = { fach: '', profi: '', text: '', fotos: [], masse: true, skizze: true, plan: true };
 
@@ -47,7 +47,7 @@ route('fragen', (_, q) => {
       <div><b>3</b><span>Antwort in ${FF.antwortStunden} h – sonst Geld zurück</span></div>
     </div>
     <h3>Meine Fragen</h3>
-    ${liste.length ? liste.map((f) => { const pr = profiVon(f.profi) || {}; return `<a class="liste-zeile" href="#/frage/${f.id}"><span style="flex:1"><b>${esc(f.text.slice(0, 60))}${f.text.length > 60 ? '…' : ''}</b><br><span class="klein">${fachVon(f.fach).icon} ${esc(pr.name || '')} · ${euro(f.preis)} · ${datum(f.zeit)}</span></span><span class="ff-status ${f.status}">${ffStatusText(f)}</span></a>`; }).join('') : '<p class="klein">Noch keine Fragen.</p>'}
+    ${liste.length ? liste.map((f) => { const pr = profiVon(f.profi) || {}; return `<a class="liste-zeile" href="#/frage/${f.id}"><span style="flex:1"><b>${esc(f.text.slice(0, 60))}${f.text.length > 60 ? '…' : ''}</b><br><span class="klein">${sym(fachVon(f.fach).icon)} ${esc(pr.name || '')} · ${euro(f.preis)} · ${datum(f.zeit)}</span></span><span class="ff-status ${f.status}">${ffStatusText(f)}</span></a>`; }).join('') : '<p class="klein">Noch keine Fragen.</p>'}
     <h3>Du bist Architekt/in oder Handwerker/in?</h3>
     <a class="liste-zeile" href="#/profi"><span style="flex:1">Profi-Bereich: Fragen beantworten & Geld verdienen</span>›</a>
   </div>`;
@@ -66,7 +66,7 @@ route('frage-neu', (_, q) => {
   if (p && p.plan && p.plan.length) anh.push(['plan', 'Plan/Grundriss aus dem Studio']);
   return kopf('Neue Frage', p ? p.name : 'Frage an Profi', '#/fragen' + (pid ? '?p=' + pid : '')) + `<div class="inhalt">
     <h3>1. Wen willst du fragen?</h3>
-    <div class="ff-fach">${FACH.map((f) => `<button class="chip ${FN.fach === f.id ? 'an' : ''}" data-akt="ffFach" data-f="${f.id}">${f.icon} ${f.name}</button>`).join('')}</div>
+    <div class="ff-fach">${FACH.map((f) => `<button class="chip ${FN.fach === f.id ? 'an' : ''}" data-akt="ffFach" data-f="${f.id}">${sym(f.icon)}${f.name}</button>`).join('')}</div>
     ${FN.fach ? `<h3>2. Profi wählen</h3>${auswahl.map((x) => `<button class="karte ff-profi ${FN.profi === x.id ? 'an' : ''}" data-akt="ffProfi" data-id="${x.id}">
         <div class="zeile"><b style="flex:1">${esc(x.name)}</b><b class="ff-preis">${euro(x.preis)}</b></div>
         <span class="klein">★ ${zahl(x.sterne, 1)} · ${x.antworten} Antworten · antwortet meist in ${x.std} h</span>
@@ -110,7 +110,7 @@ route('frage', (id) => {
   const frist = new Date(new Date(f.zeit).getTime() + FF.antwortStunden * 3600e3);
   const rueck = (f.verlauf || []).filter((v) => v.von === 'kunde').length;
   const a = f.anhang || {};
-  return kopf('Deine Frage', fachVon(f.fach).icon + ' ' + pr.name, '#/fragen' + (f.projekt ? '?p=' + f.projekt : '')) + `<div class="inhalt">
+  return kopf('Deine Frage', pr.name, '#/fragen' + (f.projekt ? '?p=' + f.projekt : '')) + `<div class="inhalt">
     <ol class="ff-schritte">
       <li class="ok">Frage gesendet · ${euro(f.preis)} ${f.demo ? '(Test, nicht abgebucht)' : 'vorgemerkt'}</li>
       <li class="${f.status === 'beantwortet' ? 'ok' : f.status === 'erstattet' ? 'nein' : 'jetzt'}">${f.status === 'erstattet' ? 'Keine Antwort – Geld zurück' : f.status === 'beantwortet' ? 'Profi hat geantwortet' : 'Profi antwortet bis ' + frist.toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</li>
@@ -154,7 +154,7 @@ route('profi', () => {
   if (!me) return kopf('Profi-Bereich', 'Architekten & Handwerker', '#/fragen') + `<div class="inhalt">
     <p>Beantworte Fragen aus deiner Nähe und verdiene pro Antwort – ohne Anfahrt. Gute Antworten bringen dir oft den Auftrag.</p>
     <label class="feld">Name / Betrieb<input data-ein="pfNeu" data-k="name" placeholder="z. B. Elektro Muster"></label>
-    <label class="feld">Fachgebiet<select data-ein="pfNeu" data-k="fach">${FACH.map((f) => `<option value="${f.id}">${f.icon} ${f.name}</option>`).join('')}</select></label>
+    <label class="feld">Fachgebiet<select data-ein="pfNeu" data-k="fach">${FACH.map((f) => `<option value="${f.id}">${f.name}</option>`).join('')}</select></label>
     <label class="feld">Dein Preis pro Frage (€)<input data-ein="pfNeu" data-k="preis" inputmode="numeric" placeholder="z. B. 19"></label>
     <div class="hinweis klein">Vor dem echten Start prüfen wir: Kammer-Eintrag (Architekten/Ingenieure) bzw. Handwerksrolle/Gewerbe und Haftpflicht. Von jeder bezahlten Antwort gehen ${Math.round(FF.provision * 100)} % Vermittlung an Joum, der Rest an dich.</div>
     <button class="btn voll" data-akt="pfAnlegen">Profi-Profil anlegen (Test)</button>
@@ -165,7 +165,7 @@ route('profi', () => {
     <div class="ff-konto"><div><span class="klein">Verdient (Test)</span><b>${euro(verdient)}</b></div><div><span class="klein">Dein Preis</span><b>${euro(me.preis)}</b></div><div><span class="klein">Du bekommst</span><b>${euro(me.preis * (1 - FF.provision))}</b></div></div>
     <h3>Offene Fragen (${offen.length})</h3>
     ${offen.length ? offen.map((f) => { const a = f.anhang || {}; return `<div class="karte">
-      <span class="klein">${fachVon(f.fach).icon} ${esc(a.name || 'Projekt')} · ${datum(f.zeit)} · ${euro(f.preis)} → du bekommst ${euro(f.preis * (1 - FF.provision))}</span>
+      <span class="klein">${sym(fachVon(f.fach).icon)} ${esc(a.name || 'Projekt')} · ${datum(f.zeit)} · ${euro(f.preis)} → du bekommst ${euro(f.preis * (1 - FF.provision))}</span>
       <p><b>${esc(f.text)}</b></p>
       ${(f.verlauf || []).filter((v) => v.von === 'kunde').map((v) => `<p class="klein">Rückfrage: ${esc(v.text)}</p>`).join('')}
       <div class="ff-fotos">${(f.fotos || []).concat(a.skizze ? [a.skizze] : []).map((u) => `<span><img src="${u}" alt=""></span>`).join('')}</div>

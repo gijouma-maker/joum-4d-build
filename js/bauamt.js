@@ -64,7 +64,7 @@ route('bauamt', (_, q) => {
   const v = VORHABEN.find((x) => x.id === B.vorhaben);
   const ant = Object.assign({ land: a.land }, B.antw[B.vorhaben] || {});
   const erg = v ? v.pruef(ant) : null;
-  const farbe = { rot: ['✗', 'Genehmigung nötig'], gelb: ['⚠', 'Meist frei – aber prüfen / anzeigen'], gruen: ['✓', 'In der Regel verfahrensfrei'] };
+  const farbe = { rot: ['✗', 'Genehmigung nötig'], gelb: ['!', 'Meist frei – aber prüfen / anzeigen'], gruen: ['✓', 'In der Regel verfahrensfrei'] };
   const zust = zustaendig(a);
   return kopf('Bauamt-Check', 'Brauche ich eine Genehmigung?', '#/') + `<div class="inhalt bauamt">
     <section class="karte"><h3>1. Wo ist das Grundstück?</h3>

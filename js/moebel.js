@@ -34,7 +34,7 @@ function moebelBlatt() {
   const d = MKS.d.p ? `data-p="${MKS.d.p}"` : `data-r="${MKS.d.r}"`;
   return `<div class="fk-blatt mk-blatt"><div class="fk-griff"></div>
     <div class="zeile"><h2 style="flex:1;margin:0">Möbel hinzufügen</h2><button class="fk-zu" data-akt="mkZu" aria-label="Schließen">✕</button></div>
-    <button class="mk-foto-knopf" data-akt="mkFotoStart" ${d}><span>📷</span><span><b>Eigenes Möbel per Foto</b><small>Foto machen, Möbel umranden, Maße eintragen – genau dieses Möbel kommt in den Raum</small></span></button>
+    <button class="mk-foto-knopf" data-akt="mkFotoStart" ${d}><span>${sym('kamera')}</span><span><b>Eigenes Möbel per Foto</b><small>Foto machen, Möbel umranden, Maße eintragen – genau dieses Möbel kommt in den Raum</small></span></button>
     <input class="fk-suche" placeholder="Suchen: Sofa, Kommode, Hochbett …" value="${esc(MKS.suche)}" data-ein="mkSuche" data-sofort="1">
     ${MKS.suche ? '' : `<div class="mk-kats">${['Für diesen Raum'].concat(kats).map((k) => `<button class="chip ${k === kat ? 'an' : ''}" data-akt="mkKat" data-k="${esc(k)}">${esc(k)}</button>`).join('')}</div>`}
     <div class="mk-liste">${liste.map((m) => `<button class="mk-item" data-akt="mkNehmen" data-n="${esc(m.spec[0])}"><i class="mk-form" style="aspect-ratio:${Math.max(0.4, Math.min(2.5, m.spec[2] / Math.max(m.spec[3], 8)))}"></i><span style="flex:1"><b>${esc(m.spec[0])}</b><small>${m.spec[2]} × ${m.spec[3]} × ${m.spec[4]} cm${m.preis ? ' · ' + euro(m.preis[0]) + '–' + euro(m.preis[1]) : ''}</small></span><span class="mk-plus">＋</span></button>`).join('') || '<p class="klein">Nichts gefunden – oder per Foto dein eigenes Möbel anlegen.</p>'}</div>
@@ -67,7 +67,7 @@ function mfZeigen() {
   o.innerHTML = `<div class="fk-blatt mf-blatt" style="transform:none"><div class="zeile"><h2 style="flex:1;margin:0">Möbel per Foto</h2><button class="fk-zu" data-akt="mfZu" aria-label="Schließen">✕</button></div>
     ${!MF.bild ? `<p>1. Foto vom Möbel machen – im Laden, bei Freunden, aus dem Internet (Screenshot).</p>${dateiKnopf('Foto machen / wählen', 'mfFoto', {}, { icon: ICON.kamera || '', klasse: 'voll' })}` : `
       <p class="klein"><b>2.</b> ${MF.modus === 'umranden' ? 'Mit dem Finger <b>um das Möbel herum</b> fahren – nur das Umrandete kommt in den Raum.' : 'Draufzeichnen, was anders sein soll (z. B. Griffe weg, Fach mehr) – kommt als Notiz für den Schreiner mit.'}</p>
-      <div class="zeile wrap"><button class="chip ${MF.modus === 'umranden' ? 'an' : ''}" data-akt="mfModus" data-m="umranden">✂️ Umranden</button><button class="chip ${MF.modus === 'skizze' ? 'an' : ''}" data-akt="mfModus" data-m="skizze">✏️ Skizzieren</button><button class="chip" data-akt="mfZurueck">↶ Rückgängig</button></div>
+      <div class="zeile wrap"><button class="chip ${MF.modus === 'umranden' ? 'an' : ''}" data-akt="mfModus" data-m="umranden">${sym('schere')}Umranden</button><button class="chip ${MF.modus === 'skizze' ? 'an' : ''}" data-akt="mfModus" data-m="skizze">${sym('stift')}Skizzieren</button><button class="chip" data-akt="mfZurueck">↶ Rückgängig</button></div>
       <div class="mf-buehne"><canvas id="mf-flaeche"></canvas></div>
       <p class="klein"><b>3.</b> Was ist es?</p>
       <div class="zeile wrap">${MF_TYPEN.map((x, i) => `<button class="chip ${MF.typ === i ? 'an' : ''}" data-akt="mfTyp" data-i="${i}">${x[0]}</button>`).join('')}</div>
@@ -138,6 +138,6 @@ AKT.studioTeil = (d) => {
   mkAltTeil(d);
 };
 if (typeof FACH !== 'undefined' && !FACH.some((f) => f.id === 'schreiner')) {
-  FACH.push({ id: 'schreiner', name: 'Schreiner/Tischler', icon: '🪚', bsp: 'Kannst du mir dieses Möbel nach Foto in 160 × 45 cm bauen? Was kostet das ungefähr?' });
+  FACH.push({ id: 'schreiner', name: 'Schreiner/Tischler', icon: 'saege', bsp: 'Kannst du mir dieses Möbel nach Foto in 160 × 45 cm bauen? Was kostet das ungefähr?' });
   PROFIS.push({ id: 'pz1', name: 'Schreinerei Beispiel W.', fach: 'schreiner', preis: 15, std: 24, sterne: 4.8, antworten: 140, siegel: ['Meister', 'Handwerksrolle'] });
 }

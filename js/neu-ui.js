@@ -68,7 +68,7 @@ const NU_LEISTE_ALT = s3Leiste;
 s3Leiste = function () { NU_LEISTE_ALT(); const t = document.getElementById('s3-titel'); if (t && !t.querySelector('.nu-weiter')) t.insertAdjacentHTML('beforeend', '<button class="nu-weiter" data-akt="nuWeiter">Nächster Raum ›</button>'); if (!document.getElementById('s3-ideen')) { const u = document.querySelector('.s3-unten'); if (u) u.insertAdjacentHTML('afterbegin', '<div id="s3-ideen" class="nu-ideen" hidden></div>'); } if (S3.ideen) nuIdeenZeigen(); };
 const NU_ROUTE_3D = ROUTEN.skizze3d;
 route('skizze3d', (id, q) => { const p = projekt(id); if (p) { const d = s3Daten(p); if (!(d.moebel && d.moebel.length) && !d.leerGewollt) { if (p.plan && p.plan.length && !p.skizzeLinien) nuPlanUebernehmen(p); else nuAllesEinrichten(p); speichern(); } }
-  let html = NU_ROUTE_3D(id, q); html = html.replace('<button class="s3-pill2" data-akt="s3Gestalten">Gestalten</button>', '<button class="s3-pill2 nu-ideen-knopf" data-akt="s3Ideen">✦ Ideen</button>\n        <button class="s3-pill2" data-akt="s3Gestalten">Gestalten</button>'); return html; });
+  let html = NU_ROUTE_3D(id, q); html = html.replace('<button class="s3-pill2" data-akt="s3Gestalten">Gestalten</button>', '<button class="s3-pill2 nu-ideen-knopf" data-akt="s3Ideen">' + sym('funkeln') + 'Ideen</button>\n        <button class="s3-pill2" data-akt="s3Gestalten">Gestalten</button>'); return html; });
 /* Studio-Plan eines Ein-Raum-Projekts ins 3D übernehmen */
 function nuPlanUebernehmen(p) { const d = s3Daten(p), G = s3Geo(d), r = G.raeume[0]; if (!r) return; const R = nuRaumRahmen(d, G, r); R.seite = 0; R.B = p.breite; R.T = p.tiefe; d.moebel = p.plan.filter((e) => ebene(e.n) !== 'decke').map((e) => { const q = nuDrehen(e, R); return { id: uid(), n: e.n, g: e.g, w: e.w, d: e.d, h: e.h, x: q.x, z: q.z, rot: q.rot, raum: r.key }; }); }
 
@@ -76,21 +76,21 @@ function nuPlanUebernehmen(p) { const d = s3Daten(p), G = s3Geo(d), r = G.raeume
 const NU_HAUS_L = [[100, 100, 700, 100, 1200], [700, 100, 700, 500, 0], [700, 500, 100, 500, 0], [100, 500, 100, 100, 0], [400, 100, 400, 500, 0], [100, 300, 400, 300, 0], [400, 340, 700, 340, 0], [250, 300, 250, 500, 0]];
 const NU_WOHNUNG_L = [[100, 100, 600, 100, 1000], [600, 100, 600, 450, 0], [600, 450, 100, 450, 0], [100, 450, 100, 100, 0], [360, 100, 360, 450, 0], [100, 290, 360, 290, 0], [360, 300, 600, 300, 0]];
 const NU_BEISPIELE = [
-  { id: 'wohnung', n: 'Wohnung 3 Zimmer', u: 'Wohnen, Schlafen, Bad, Küche', linien: NU_WOHNUNG_L, namen: ['Wohnen & Essen', 'Schlafzimmer', 'Küche', 'Bad'], stil: 'skandi', s3: 'skandi', bild: '🏢' },
-  { id: 'haus', n: 'Haus Erdgeschoss', u: '5 Räume mit Garten', linien: NU_HAUS_L, namen: ['Wohnen & Essen', 'Schlafzimmer', 'Arbeitszimmer', 'Bad', 'Kinderzimmer'], stil: 'japandi', s3: 'japandi', bild: '🏡' },
-  { id: 'kueche', n: 'Küche', raum: 'kueche', stil: 'hell', s3: 'skandi', bild: '🍳' },
-  { id: 'bad', n: 'Badezimmer', raum: 'bad', stil: 'luxus', s3: 'bad', bild: '🛁' },
-  { id: 'wc', n: 'Gäste-WC', raum: 'gaestewc', stil: 'hell', s3: 'bad', bild: '🚽' },
-  { id: 'schlaf', n: 'Schlafzimmer', raum: 'schlafzimmer', stil: 'japandi', s3: 'japandi', bild: '🛏️' },
-  { id: 'kind', n: 'Kinderzimmer', raum: 'kinderzimmer', stil: 'familie', s3: 'natur', bild: '🧸' },
-  { id: 'ankleide', n: 'Ankleide', raum: 'ankleide', stil: 'luxus', s3: 'paris', bild: '👗' },
-  { id: 'buero', n: 'Arbeitszimmer', raum: 'buero', stil: 'industrial', s3: 'loft', bild: '💻' },
-  { id: 'fitness', n: 'Fitnessraum', raum: 'fitness', stil: 'industrial', s3: 'loft', bild: '🏋️' },
-  { id: 'wasch', n: 'Hauswirtschaft', raum: 'waschraum', stil: 'hell', s3: 'skandi', bild: '🧺' },
-  { id: 'garage', n: 'Garage', raum: 'garage', stil: 'industrial', s3: 'loft', bild: '🚗' },
-  { id: 'wintergarten', n: 'Wintergarten', raum: 'wintergarten', stil: 'landhaus', s3: 'medi', bild: '🌿', glas: true },
-  { id: 'garten', n: 'Garten', route: '#/garten', bild: '🌳' },
-  { id: 'dach', n: 'Dach & Haus außen', route: '#/haus', bild: '🏠' }
+  { id: 'wohnung', n: 'Wohnung 3 Zimmer', u: 'Wohnen, Schlafen, Bad, Küche', linien: NU_WOHNUNG_L, namen: ['Wohnen & Essen', 'Schlafzimmer', 'Küche', 'Bad'], stil: 'skandi', s3: 'skandi' },
+  { id: 'haus', n: 'Haus Erdgeschoss', u: '5 Räume mit Garten', linien: NU_HAUS_L, namen: ['Wohnen & Essen', 'Schlafzimmer', 'Arbeitszimmer', 'Bad', 'Kinderzimmer'], stil: 'japandi', s3: 'japandi' },
+  { id: 'kueche', n: 'Küche', raum: 'kueche', stil: 'hell', s3: 'skandi' },
+  { id: 'bad', n: 'Badezimmer', raum: 'bad', stil: 'luxus', s3: 'bad' },
+  { id: 'wc', n: 'Gäste-WC', raum: 'gaestewc', stil: 'hell', s3: 'bad' },
+  { id: 'schlaf', n: 'Schlafzimmer', raum: 'schlafzimmer', stil: 'japandi', s3: 'japandi' },
+  { id: 'kind', n: 'Kinderzimmer', raum: 'kinderzimmer', stil: 'familie', s3: 'natur' },
+  { id: 'ankleide', n: 'Ankleide', raum: 'ankleide', stil: 'luxus', s3: 'paris' },
+  { id: 'buero', n: 'Arbeitszimmer', raum: 'buero', stil: 'industrial', s3: 'loft' },
+  { id: 'fitness', n: 'Fitnessraum', raum: 'fitness', stil: 'industrial', s3: 'loft' },
+  { id: 'wasch', n: 'Hauswirtschaft', raum: 'waschraum', stil: 'hell', s3: 'skandi' },
+  { id: 'garage', n: 'Garage', raum: 'garage', stil: 'industrial', s3: 'loft' },
+  { id: 'wintergarten', n: 'Wintergarten', raum: 'wintergarten', stil: 'landhaus', s3: 'medi', glas: true },
+  { id: 'garten', n: 'Garten', route: '#/garten' },
+  { id: 'dach', n: 'Dach & Haus außen', route: '#/haus' }
 ];
 AKT.nuBeispiel = (dd) => {
   const b = NU_BEISPIELE.find((x) => x.id === dd.b); if (!b) return; if (b.route) { geh(b.route); return; }
@@ -125,15 +125,15 @@ route('start', () => {
       <a class="nu-gross" href="#/projekte"><b>Meine Projekte</b><span>${eigene.length ? eigene.length + ' gespeichert' : 'Noch keins – starte links'}</span></a></div>
     ${eigene.length ? `<h3 class="nu-h">Weitermachen</h3><div class="nu-reihe">${eigene.slice(0, 6).map(nuProjektKarte).join('')}</div>` : ''}
     <h3 class="nu-h">Beispiele zum Durchlaufen</h3><p class="klein grau nu-h2">Antippen – sofort in 3D. Gefällt es dir, „Als mein Projekt übernehmen“.</p>
-    <div class="nu-galerie">${NU_BEISPIELE.map((b) => `<button class="nu-bsp" data-akt="nuBeispiel" data-b="${b.id}"><span class="nu-bsp-bild">${b.bild}</span><b>${esc(b.n)}</b>${b.u ? `<span>${esc(b.u)}</span>` : ''}</button>`).join('')}</div>
+    <div class="nu-galerie">${NU_BEISPIELE.map((b) => `<button class="nu-bsp" data-akt="nuBeispiel" data-b="${b.id}"><span class="nu-bsp-bild">${nuBspBild(b)}</span><b>${esc(b.n)}</b>${b.u ? `<span>${esc(b.u)}</span>` : ''}</button>`).join('')}</div>
     <h3 class="nu-h">Reparieren & Profi</h3>
     <div class="nu-zwei"><a class="nu-gross" href="#/arbeiten"><b>Anleitungen</b><span>Schritt für Schritt mit Material & Zeit</span></a><a class="nu-gross" href="#/markt"><b>Profi holen</b><span>Handwerker in der Nähe, Festpreis</span></a></div>
   </div>`;
 });
 /* ---------- Neues Projekt ---------- */
 route('neu', () => kopf('Neues Projekt', 'Wie möchtest du starten?', '#/') + `<div class="inhalt nu-neu">
-  <button class="nu-weg" data-akt="nuNeu" data-w="skizze"><b>✏️ Grundriss skizzieren</b><span>Mit dem Finger Wände ziehen – Räume werden erkannt, dann 3D Raum für Raum.</span></button>
-  <button class="nu-weg" data-akt="nuNeu" data-w="foto"><b>📷 Foto, Plan oder Vorbild</b><span>Raum fotografieren, Grundriss-Bild hochladen oder Inspiration zeigen.</span></button>
+  <button class="nu-weg" data-akt="nuNeu" data-w="skizze"><b>${sym('stift')}Grundriss skizzieren</b><span>Mit dem Finger Wände ziehen – Räume werden erkannt, dann 3D Raum für Raum.</span></button>
+  <button class="nu-weg" data-akt="nuNeu" data-w="foto"><b>${sym('kamera')}Foto, Plan oder Vorbild</b><span>Raum fotografieren, Grundriss-Bild hochladen oder Inspiration zeigen.</span></button>
   <p class="klein grau">Oder einen einzelnen Raum mit Standardmaßen (später änderbar):</p>
   <div class="nu-galerie">${NU_TYP_NAMEN.map(([k, n]) => `<button class="nu-bsp klein" data-akt="nuNeu" data-w="raum" data-r="${k}"><b>${n}</b></button>`).join('')}</div>
 </div>`);
@@ -157,3 +157,22 @@ AKT.sk3D = (d) => { S3.modus = 'laufen'; S3.ideen = true; const p = projekt(d.id
 /* Beispiel-Hinweis im Viewer */
 const NU_LEISTE_ALT2 = s3Leiste;
 s3Leiste = function () { NU_LEISTE_ALT2(); const p = projekt(S3.pid), t = document.getElementById('s3-titel'); if (p && p.beispiel && t && !t.querySelector('.nu-ueber')) t.insertAdjacentHTML('afterbegin', '<button class="nu-ueber" data-akt="nuUebernehmen">Beispiel · Als mein Projekt übernehmen</button>'); };
+
+/* ---------- Galerie-Bilder: in Code gezeichnete Mini-Grundrisse (keine Emojis) ---------- */
+const NU_BILD = {};
+function nuBspBild(b) {
+  if (NU_BILD[b.id]) return NU_BILD[b.id];
+  let svg = '';
+  try {
+    if (b.id === 'garten') svg = `<svg viewBox="0 0 160 100"><rect width="160" height="100" fill="#eef2e8"/><path d="M0,70 C40,60 70,85 160,62 V100 H0Z" fill="#dfe8d4"/><path d="M70,100 C75,80 90,70 120,58" stroke="#c9bfae" stroke-width="7" fill="none" stroke-linecap="round"/>${typeof pmBaum === 'function' ? [[30, 30, 20, 1], [62, 22, 14, 2], [128, 28, 22, 3], [40, 72, 12, 4]].map(([x, y, r, z]) => pmBaum(x, y, r, z)).join('') : ''}<rect x="96" y="70" width="34" height="18" fill="#fff" stroke="#151515" stroke-width="1.5"/></svg>`;
+    else if (b.id === 'dach') svg = `<svg viewBox="0 0 160 100"><rect width="160" height="100" fill="#f7f5f0"/><line x1="10" y1="88" x2="150" y2="88" stroke="#999" stroke-width="1"/><path d="M34,88 V52 H126 V88" fill="#fff" stroke="#151515" stroke-width="2"/><path d="M26,54 L80,18 L134,54" fill="none" stroke="#151515" stroke-width="2.4" stroke-linejoin="round"/><path d="M40,48 L80,22 L120,48" fill="none" stroke="#151515" stroke-width=".7"/><rect x="72" y="66" width="16" height="22" fill="none" stroke="#151515" stroke-width="1.2"/><rect x="44" y="62" width="16" height="12" fill="none" stroke="#151515" stroke-width="1"/><rect x="100" y="62" width="16" height="12" fill="none" stroke="#151515" stroke-width="1"/><rect x="96" y="28" width="10" height="12" fill="#fff" stroke="#151515" stroke-width="1"/></svg>`;
+    else if (b.linien) { const L = b.linien, poly = skSchleifen(L); let x1 = 1e9, x2 = -1e9, y1 = 1e9, y2 = -1e9; L.forEach((l) => { x1 = Math.min(x1, l[0], l[2]); x2 = Math.max(x2, l[0], l[2]); y1 = Math.min(y1, l[1], l[3]); y2 = Math.max(y2, l[1], l[3]); }); const k = Math.min(140 / (x2 - x1), 84 / (y2 - y1)), ox = (160 - (x2 - x1) * k) / 2, oy = (100 - (y2 - y1) * k) / 2, X = (x) => (ox + (x - x1) * k).toFixed(1), Y = (y) => (oy + (y - y1) * k).toFixed(1);
+      svg = `<svg viewBox="0 0 160 100"><rect width="160" height="100" fill="#f7f5f0"/>${poly.map((p, i) => `<polygon points="${p.map(([x, y]) => X(x) + ',' + Y(y)).join(' ')}" fill="${['#fbfaf7', '#f2eee6', '#eef1f2', '#f5f1ea', '#eef2ec'][i % 5]}"/>`).join('')}${L.map((l) => `<line x1="${X(l[0])}" y1="${Y(l[1])}" x2="${X(l[2])}" y2="${Y(l[3])}" stroke="#151515" stroke-width="3.2" stroke-linecap="square"/>`).join('')}</svg>`; }
+    else { const o = JSON.parse(JSON.stringify(entwurf(b.raum))); o.stil = b.stil || o.stil; o.los = {}; const vs = (studioVarianten(o).vs || []); const v = vs[0]; const B = o.breite, T = o.tiefe, k = Math.min(140 / B, 84 / T), ox = (160 - B * k) / 2, oy = (100 - T * k) / 2;
+      const altK = PM.k; PM.k = k * 100; let moebel = '';
+      try { (v ? v.plan : []).filter((e) => ebene(e.n) === 'boden').forEach((e) => { const f = fussabdruck(e); moebel += `<g transform="translate(${(ox + (f.x + f.w / 2) * k).toFixed(1)},${(oy + (f.y + f.h / 2) * k).toFixed(1)}) rotate(${e.rot || 0})">${pmSymbol(e)}</g>`; }); } finally { PM.k = altK; }
+      const tz = tuerZone(o), dt = tz.h * k, ty = oy + tz.y * k;
+      svg = `<svg viewBox="0 0 160 100"><rect width="160" height="100" fill="#f7f5f0"/><rect x="${ox}" y="${oy}" width="${B * k}" height="${T * k}" fill="#fbfaf7"/>${moebel.replace(/stroke-width="1"/g, 'stroke-width=".6"').replace(/stroke-width=".7"/g, 'stroke-width=".45"')}<rect x="${ox}" y="${oy}" width="${B * k}" height="${T * k}" fill="none" stroke="#151515" stroke-width="3"/><line x1="${ox}" y1="${ty}" x2="${ox}" y2="${ty + dt}" stroke="#f7f5f0" stroke-width="4"/><path d="M${ox},${ty} L${ox + dt},${ty} M${ox + dt},${ty} A${dt},${dt} 0 0 1 ${ox},${ty + dt}" fill="none" stroke="#151515" stroke-width=".6"/>${b.glas ? `<rect x="${ox}" y="${oy}" width="${B * k}" height="${T * k}" fill="none" stroke="#7fa6b8" stroke-width="1.2"/>` : ''}</svg>`; }
+  } catch (e) { svg = ''; }
+  return (NU_BILD[b.id] = svg || `<span class="nu-bsp-ersatz">${sym('haus')}</span>`);
+}

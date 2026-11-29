@@ -66,7 +66,7 @@ function dekoAnwenden(o, c) {
 /* Bedienung im Studio */
 function dekoLeiste(o, d) {
   const s = dekoStufe(o), L = losStatus(o);
-  return `<div class="deko-leiste"><span class="klein grau">Wohnlichkeit</span>${[['0', 'Schlicht'], ['1', 'Dezent'], ['2', 'Gemütlich'], ['3', 'Viel Deko']].map(([k, t]) => `<button class="chip ${String(s) === k ? 'an' : ''}" data-akt="dekoStufe" ${d} data-s="${k}">${t}</button>`).join('')}<button class="chip ${L.abend ? 'an' : ''}" data-akt="dekoAbend" ${d}>🌙 Abendlicht</button></div>`;
+  return `<div class="deko-leiste"><span class="klein grau">Wohnlichkeit</span>${[['0', 'Schlicht'], ['1', 'Dezent'], ['2', 'Gemütlich'], ['3', 'Viel Deko']].map(([k, t]) => `<button class="chip ${String(s) === k ? 'an' : ''}" data-akt="dekoStufe" ${d} data-s="${k}">${t}</button>`).join('')}<button class="chip ${L.abend ? 'an' : ''}" data-akt="dekoAbend" ${d}>${sym('mond')}Abendlicht</button></div>`;
 }
 AKT.dekoStufe = (d) => aendern(() => { losStatus(studioObj(d)).deko = Number(d.s); }, 'Wohnlichkeit');
 AKT.dekoAbend = (d) => aendern(() => { const L = losStatus(studioObj(d)); L.abend = !L.abend; }, 'Abendlicht');

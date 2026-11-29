@@ -67,10 +67,10 @@ render = function () {
   const o = projekt(q.dataset.p); if (!o || !o.geteilt || document.querySelector('.rm-box')) return;
   const ziel = document.querySelector('.studio .stil-leiste'); if (!ziel) return;
   ziel.insertAdjacentHTML('beforebegin', `<div class="rm-box"><b>${o.geteilt.von ? esc(o.geteilt.von) + ' hat' : 'Jemand hat'} dir diesen Entwurf geschickt.</b><span class="klein">Wie findest du ihn? Du kannst auch selbst etwas ändern und zurückschicken.</span>
-    <div class="zeile"><button class="chip ${RM.stimme === '👍' ? 'an' : ''}" data-akt="rmStimme" data-s="👍">👍 Gefällt mir</button><button class="chip ${RM.stimme === '👎' ? 'an' : ''}" data-akt="rmStimme" data-s="👎">👎 Eher nicht</button></div>
+    <div class="zeile"><button class="chip ${RM.stimme === 'ja' ? 'an' : ''}" data-akt="rmStimme" data-s="ja">${sym('daumenHoch')}Gefällt mir</button><button class="chip ${RM.stimme === 'nein' ? 'an' : ''}" data-akt="rmStimme" data-s="nein">${sym('daumenRunter')}Eher nicht</button></div>
     <input class="fk-suche" id="rm-text" placeholder="Kommentar, z. B. Sofa lieber an die Fensterwand" value="${esc(RM.text)}">
     <div class="zeile wrap"><button class="btn" data-akt="rmSenden" data-p="${o.id}">Antwort senden</button><button class="btn hell" data-akt="rmMitAenderung" data-p="${o.id}">Mit meinen Änderungen zurück</button></div></div>`);
 };
 AKT.rmStimme = (d) => { RM.text = (document.getElementById('rm-text') || {}).value || RM.text; RM.stimme = d.s; render(); };
-AKT.rmSenden = (d) => { RM.text = (document.getElementById('rm-text') || {}).value || ''; const o = projekt(d.p); linkTeilen('', 'Antwort zu deinem Entwurf', `${RM.stimme || ''} Zu deinem Entwurf (${(raum(o.raum) || {}).name}, ${stilMix(o).name}): ${RM.text || (RM.stimme === '👍' ? 'Gefällt mir!' : 'Lass uns nochmal reden.')}`.trim()); };
+AKT.rmSenden = (d) => { RM.text = (document.getElementById('rm-text') || {}).value || ''; const o = projekt(d.p); linkTeilen('', 'Antwort zu deinem Entwurf', `${RM.stimme === 'ja' ? 'Gefällt mir: ' : RM.stimme === 'nein' ? 'Eher nicht: ' : ''}Zu deinem Entwurf (${(raum(o.raum) || {}).name}, ${stilMix(o).name}): ${RM.text || (RM.stimme === 'ja' ? 'Gefällt mir!' : 'Lass uns nochmal reden.')}`.trim()); };
 AKT.rmMitAenderung = async (d) => { RM.text = (document.getElementById('rm-text') || {}).value || ''; const o = projekt(d.p), url = await teilenLink(entwurfPaket(o), 'ansehen'); linkTeilen(url, 'Mein Vorschlag zurück', `${RM.stimme || ''} ${RM.text || 'Ich habe etwas geändert – schau mal:'}`.trim()); };

@@ -300,7 +300,7 @@ function losSchritt4(p, L) {
   const st = STILE.find((x) => x.id === p.stil);
   const alleOk = vs[0] && vs[0].fehlt === 0;
   const kopfzeile = alleOk ? `<div class="hinweis gruen">✓ Dein Wunsch ist machbar in ${zahl(p.breite / 100)} × ${zahl(p.tiefe / 100)} m.</div>`
-    : `<div class="hinweis">⚠ Nicht alles passt in ${zahl(p.breite / 100)} × ${zahl(p.tiefe / 100)} m${p.fensterPos ? ' mit dem Fenster an der ' + WAND_NAME[p.fensterPos.wand] : ''}. Ich habe dir passende Alternativen gemacht.</div>`;
+    : `<div class="hinweis">${sym('warn')} Nicht alles passt in ${zahl(p.breite / 100)} × ${zahl(p.tiefe / 100)} m${p.fensterPos ? ' mit dem Fenster an der ' + WAND_NAME[p.fensterPos.wand] : ''}. Ich habe dir passende Alternativen gemacht.</div>`;
   return `${kopfzeile}${st ? `<p class="klein">Stil: <b>${esc(st.name)}</b> – ${esc(st.text)}</p>` : ''}
   ${vs.map((v, i) => `<section class="karte los-variante ${v.empfohlen ? 'empfohlen' : ''}">
     <div class="zeile"><h3 style="flex:1">${esc(v.titel)}</h3>${v.empfohlen ? '<span class="badge gruen">Empfehlung</span>' : ''}</div>
@@ -308,7 +308,7 @@ function losSchritt4(p, L) {
     ${raumSVG(p, v.plan)}
     <ul class="los-pruef">${v.ergebnis.map((x) => x.ok
       ? `<li class="${x.ersatz || x.verschoben || x.neu ? 'gelb' : 'ok'}">${x.neu ? '＋' : x.ersatz ? '↺' : '✓'} <b>${esc(x.el ? x.el.n : x.n)}</b>${x.ersatz ? ` statt ${esc(x.ersatz)} – ${esc(x.grundErsatz)}` : ''}${x.verschoben ? ` – nicht vors Fenster (${esc(x.verschoben)}), sondern ${p.fensterPos && wandVon(x.el) === p.fensterPos.wand ? 'daneben' : 'an die ' + (WAND_NAME[wandVon(x.el)] || 'Raummitte')}` : ''}${x.neu ? ' – ' + esc(x.grundNeu) : ''}</li>`
-      : `<li class="nein">✗ <b>${esc(x.n)}</b> passt nicht: ${esc(x.grund)}${x.tipp ? `<div class="klein gelb">💡 ${esc(x.tipp)}</div>` : ''}</li>`).join('')}</ul>
+      : `<li class="nein">✗ <b>${esc(x.n)}</b> passt nicht: ${esc(x.grund)}${x.tipp ? `<div class="klein gelb">${sym('birne')} ${esc(x.tipp)}</div>` : ''}</li>`).join('')}</ul>
     <div class="los-kosten">
       <div class="zeile"><span style="flex:1">Möbel & Ausstattung</span><b>ca. ${euro(Math.round(v.kosten.wert / 10) * 10)}</b></div>
       <div class="klein grau">Spanne ${euro(v.kosten.min)} – ${euro(v.kosten.max)}</div>
@@ -347,14 +347,14 @@ route('skizze', (id) => {
   if (SK.pid !== id) { SK.pid = id; SK.striche = (p.skizzeLinien || []).map((l) => [[l[0], l[1]], [l[2], l[3]]]); SK.masse = {}; (p.skizzeLinien || []).forEach((l, i) => { if (l[4]) SK.masse[i] = l[4]; }); SK.sel = null; }
   nachRender(() => skizzeStarten(p));
   return kopf('Skizze zeichnen', p.name, '#/studio/' + p.raum + '?p=' + p.id) + `<div class="inhalt">
-    <p class="klein">Zeichne den Grundriss mit dem Finger. „Gerade Linie“ zieht saubere Wände – wie in SketchUp rasten die Enden an anderen Endpunkten (grüner Punkt) und auf Linien (blau) ein, gestrichelte Hilfslinien zeigen Fluchten. Orange Punkte = noch offene Enden. Ist der Raum geschlossen, wird er blau gefüllt. Danach „📏 Messen“: Wand antippen, mit dem Bluetooth-Laser messen – das Maß steht sofort an der Wand.</p>
-    <div class="zeile wrap"><button class="chip ${SK.modus === 'linie' ? 'an' : ''}" data-akt="skModus" data-m="linie">Gerade Linie</button><button class="chip ${SK.modus === 'frei' ? 'an' : ''}" data-akt="skModus" data-m="frei">Freihand</button><button class="chip ${SK.modus === 'messen' ? 'an' : ''}" data-akt="skMessen">📏 Messen</button><button class="chip" data-akt="skZurueck">↶ Rückgängig</button><button class="chip" data-akt="skLeeren">Alles löschen</button></div>
+    <p class="klein">Zeichne den Grundriss mit dem Finger. „Gerade Linie“ zieht saubere Wände – wie in SketchUp rasten die Enden an anderen Endpunkten (grüner Punkt) und auf Linien (blau) ein, gestrichelte Hilfslinien zeigen Fluchten. Orange Punkte = noch offene Enden. Ist der Raum geschlossen, wird er blau gefüllt. Danach „Messen“: Wand antippen, mit dem Bluetooth-Laser messen – das Maß steht sofort an der Wand.</p>
+    <div class="zeile wrap"><button class="chip ${SK.modus === 'linie' ? 'an' : ''}" data-akt="skModus" data-m="linie">Gerade Linie</button><button class="chip ${SK.modus === 'frei' ? 'an' : ''}" data-akt="skModus" data-m="frei">Freihand</button><button class="chip ${SK.modus === 'messen' ? 'an' : ''}" data-akt="skMessen">${sym('lineal')}Messen</button><button class="chip" data-akt="skZurueck">↶ Rückgängig</button><button class="chip" data-akt="skLeeren">Alles löschen</button></div>
     <canvas id="skizze-flaeche" class="skizze-flaeche ${SK.modus === 'messen' ? 'scrollen' : ''}" width="900" height="900"></canvas>
     <p class="klein grau" style="text-align:center;margin-top:-4px">${SK.modus === 'messen' ? 'Wand antippen zum Messen · Wischen scrollt die Seite' : 'Auf der Fläche wird gezeichnet – zum Scrollen neben der Fläche oder auf den Text wischen'}</p>
     <div class="sk-mess ${SK.modus === 'messen' ? '' : 'aus'}">
       <p class="klein" id="sk-info">${skInfoText()}</p>
       <div class="zeile"><label class="feld" style="flex:1">Länge der gewählten Wand (cm)<input id="sk-mass" inputmode="numeric" data-ein="skMass" placeholder="z. B. 342"></label>
-      <button class="btn hell" data-akt="laserVerbinden">📏 ${LASER.geraet ? 'Laser verbunden' : 'Laser verbinden'}</button></div>
+      <button class="btn hell" data-akt="laserVerbinden">${sym('lineal')}${LASER.geraet ? 'Laser verbunden' : 'Laser verbinden'}</button></div>
       <button class="btn voll" data-akt="skMasseUebernehmen" data-id="${p.id}">Maße übernehmen</button>
     </div>
     <button class="btn voll" data-akt="sk3D" data-id="${p.id}">${ICON.wuerfel3d || ''} 3D-Modell: durchlaufen & gestalten</button>
@@ -392,7 +392,7 @@ function skizzeStarten() {
   const pos = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
   let aktiv = null;
   skizzeMalen(cv);
-  LASER.ziel = (m) => { if (SK.modus !== 'messen') AKT.skMessen(); if (SK.sel == null) { toast('Erst eine Wand antippen'); return; } skMassSetzen(SK.sel, m * 100); toast('📏 ' + zahl(m) + ' m an die Wand geschrieben'); };
+  LASER.ziel = (m) => { if (SK.modus !== 'messen') AKT.skMessen(); if (SK.sel == null) { toast('Erst eine Wand antippen'); return; } skMassSetzen(SK.sel, m * 100); toast(zahl(m) + ' m an die Wand geschrieben'); };
   cv.addEventListener('pointerdown', (e) => { e.preventDefault();
     if (SK.modus === 'messen') { const [x, y] = pos(e), i = skNaechste(x, y); if (i != null) { SK.sel = i; skizzeMalen(cv); const f = document.getElementById('sk-mass'); if (f) f.value = (SK.masse || {})[i] || ''; const z = document.getElementById('sk-info'); if (z) z.textContent = skInfoText(); } return; }
     cv.setPointerCapture(e.pointerId); let pt = pos(e); if (SK.modus === 'linie') { const f = skFang(pt, -1); pt = f ? f.pt : pt.map(einrasten); SK.fang = f; } aktiv = [pt]; if (SK.modus === 'linie') aktiv.push(pt.slice()); SK.striche.push(aktiv); skizzeMalen(cv); });

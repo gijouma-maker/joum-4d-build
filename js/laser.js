@@ -55,7 +55,7 @@ async function laserVerbinden() {
     }
     Object.assign(LASER, { geraet, typ, name: geraet.name || (typ === 'leica' ? 'Leica DISTO' : 'Bosch GLM') });
     laserStatus(); sprich('Laser verbunden. Miss einfach – der Wert kommt automatisch in die App.', true);
-    toast('📏 ' + LASER.name + ' verbunden – einfach messen');
+    toast(LASER.name + ' verbunden – einfach messen');
   } catch (e) {
     if (e && e.name === 'NotFoundError') return; // Auswahl abgebrochen
     info('Der Laser konnte nicht verbunden werden. Bluetooth am Laser einschalten (Bluetooth-Taste), nah ans Handy halten und nochmal versuchen. Unterstützt: Leica DISTO und Bosch GLM … C.');
@@ -75,15 +75,15 @@ function laserWert(m) {
     const inCm = /\(cm\)|cm/i.test((el.closest('label') || {}).textContent || '') || el.inputMode === 'numeric';
     el.value = inCm ? String(Math.round(m * 100)) : zahl(Math.round(m * 1000) / 1000);
     el.dispatchEvent(new Event('change', { bubbles: true }));
-    toast('📏 ' + text + ' eingetragen'); sprich(text, true); return;
+    toast(text + ' eingetragen'); sprich(text, true); return;
   }
-  toast('📏 Messwert ' + text + ' – Feld antippen und „Einfügen“'); laserStatus();
+  toast('Messwert ' + text + ' – Feld antippen und „Einfügen“'); laserStatus();
 }
 function laserStatus() {
   let c = document.getElementById('laser-chip');
   if (!LASER.geraet) { if (c) c.remove(); return; }
   if (!c) { c = document.createElement('button'); c.id = 'laser-chip'; c.className = 'laser-chip'; c.dataset.akt = 'laserEinfuegen'; document.body.appendChild(c); }
-  c.textContent = '📏 ' + LASER.name + (LASER.letzte ? ' · ' + zahl(Math.round(LASER.letzte * 1000) / 1000) + ' m' : ' · bereit');
+  c.textContent = LASER.name + (LASER.letzte ? ' · ' + zahl(Math.round(LASER.letzte * 1000) / 1000) + ' m' : ' · bereit');
 }
 AKT.laserVerbinden = () => laserVerbinden();
 AKT.laserEinfuegen = () => {

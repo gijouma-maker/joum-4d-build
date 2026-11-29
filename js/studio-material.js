@@ -190,7 +190,7 @@ function materialKarte(o, d) {
   } else if (s === 'decke') {
     inhalt += `<div class="farb-reihe">${FARBEN_WAND.map(([n, h]) => sw(h, F.decke.farbe === h, `data-akt="matDecke" ${d} data-f="${h}"`, n)).join('')}</div>
       <div class="unter">Licht an der Decke</div><div class="zeile wrap">${LAMPEN.map(([k, n]) => `<button class="chip ${F.decke.lampe === k ? 'an' : ''}" data-akt="matLampe" ${d} data-l="${k}">${n}</button>`).join('')}</div>
-      <p class="klein grau">Die Decke siehst du in der Innenansicht (👁 im 3D).</p>`;
+      <p class="klein grau">Die Decke siehst du in der Innenansicht (Knopf „Von innen“ im 3D).</p>`;
   } else {
     const teile = [...new Set((studioAktuell(d.includes('data-r') ? { r: o.raum } : { p: o.id }).v?.plan || []).filter((e) => !e.gruppe).map((e) => e.n))];
     inhalt += `<p class="klein">Du hast das Waschbecken, den Spiegel oder die Lampe schon im Laden gesehen? Foto machen – die App setzt es in den Raum und prüft, ob es farblich passt.</p>

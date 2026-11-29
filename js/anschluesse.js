@@ -34,7 +34,7 @@ const ANSCHLUSS_REGELN = [
   [/Spots|Einbaustrahler/, [['licht', 'Einbaudosen in der Decke (abgehängt oder Betondose)']]],
   [/Indirektes Licht|LED-Profil/, [['licht', 'Trafo-Platz + Zuleitung in der Decke/Wand']]]
 ];
-const ANSCHLUSS_ART = { strom: ['⚡', 'Strom 230 V'], '400v': ['⚡', 'Starkstrom 400 V'], wasser: ['💧', 'Wasser'], abwasser: ['⤓', 'Abwasser'], luft: ['🌬', 'Lüftung'], tv: ['📺', 'TV / Leerrohr'], lan: ['🔌', 'Netzwerk'], licht: ['💡', 'Licht'] };
+const ANSCHLUSS_ART = { strom: ['blitz', 'Strom 230 V'], '400v': ['blitz', 'Starkstrom 400 V'], wasser: ['tropfen', 'Wasser'], abwasser: ['tropfen', 'Abwasser'], luft: ['wind', 'Lüftung'], tv: ['tv', 'TV / Leerrohr'], lan: ['stecker', 'Netzwerk'], licht: ['birne', 'Licht'] };
 const INSEL_TYPEN = [['ohne', 'Insel ohne Geräte', 'Nur Arbeitsfläche/Theke'], ['koch', 'Kochinsel', 'Kochfeld in der Insel'], ['spuel', 'Spülinsel', 'Spüle + Geschirrspüler in der Insel']];
 function anschluesse(o, plan) {
   const L = losStatus(o), liste = [], nass = ['bad', 'gaestewc'].includes(o.raum), fenster = o.fenster !== false && (o.fensterPos || o.fenster === true);
@@ -63,8 +63,8 @@ function anschlussKarte(o, d, v) {
   return `<section class="karte" id="anschluss-karte"><h3>Anschlüsse & Leitungen</h3>
     <p class="klein grau">Automatisch aus deiner Planung – damit vor dem Einrichten die Leitungen in die Wand kommen und keine Kabel herumhängen.</p>
     ${insel ? `<div class="unter">Was für eine Insel?</div><div class="gsel drei">${INSEL_TYPEN.map(([k, t, u]) => `<button data-akt="inselTyp" ${d} data-t="${k}" aria-pressed="${(L.inselTyp || 'ohne') === k}"><b>${t}</b><small>${u}</small></button>`).join('')}</div>` : ''}
-    <div class="ans-zusammen">${arten.map((a) => `<span class="ans-chip ans-${a}">${ANSCHLUSS_ART[a][0]} ${ANSCHLUSS_ART[a][1]} · ${A.filter((x) => x.art === a).length}</span>`).join('')}</div>
-    <ul class="ans-liste">${A.map((a) => `<li class="ans-${a.art}"><span>${ANSCHLUSS_ART[a.art][0]}</span><div><b>${esc(a.n)}</b>${a.boden ? ' <em>im Boden</em>' : ''}<br><span class="klein">${esc(a.t)}</span></div></li>`).join('') || '<li class="klein">Keine besonderen Anschlüsse nötig.</li>'}</ul>
+    <div class="ans-zusammen">${arten.map((a) => `<span class="ans-chip ans-${a}">${sym(ANSCHLUSS_ART[a][0])} ${ANSCHLUSS_ART[a][1]} · ${A.filter((x) => x.art === a).length}</span>`).join('')}</div>
+    <ul class="ans-liste">${A.map((a) => `<li class="ans-${a.art}"><span>${sym(ANSCHLUSS_ART[a.art][0])}</span><div><b>${esc(a.n)}</b>${a.boden ? ' <em>im Boden</em>' : ''}<br><span class="klein">${esc(a.t)}</span></div></li>`).join('') || '<li class="klein">Keine besonderen Anschlüsse nötig.</li>'}</ul>
     <a class="btn hell voll" href="#/installation?raum=${esc(o.raum)}">Leitungen im Detail planen (Rohre, Gefälle, Kabel)</a>
     <p class="klein grau">Elektro, Gas und Wasser nur durch Fachbetrieb anschließen lassen. Später erkennt der KI-Server Anschlüsse auch direkt auf einem Foto – die App prüft sie mit denselben Regeln.</p>
   </section>`;

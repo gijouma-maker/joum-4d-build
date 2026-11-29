@@ -126,7 +126,7 @@ route('markt', (_, q) => {
     <h3>Projekt vergeben</h3>
     ${S.projekte.filter((p) => !S.auftraege.find((a) => a.projekt === p.id)).map((p) => `<a class="liste-zeile" href="#/markt?p=${p.id}"><span style="flex:1">${esc(p.name)}</span><span class="klein">vergeben ›</span></a>`).join('') || '<p class="klein">Lege zuerst ein Projekt an.</p>'}
     <a class="btn voll" href="#/handwerker">Ich bin Handwerker</a>
-    <a class="karte los-einstieg" href="#/fragen" style="margin-top:12px"><b>💬 Frage an Profi</b><span class="klein">Nur eine Frage? Architekt, Statiker oder Handwerker antworten zum Festpreis – Antwort in 48 h oder Geld zurück.</span></a>
+    <a class="karte los-einstieg" href="#/fragen" style="margin-top:12px"><b>${sym('sprechblase')}Frage an Profi</b><span class="klein">Nur eine Frage? Architekt, Statiker oder Handwerker antworten zum Festpreis – Antwort in 48 h oder Geld zurück.</span></a>
     <a class="liste-zeile" href="#/profi"><span style="flex:1">Profi-Bereich: Fragen beantworten & verdienen</span>›</a>
   </div>`;
 });

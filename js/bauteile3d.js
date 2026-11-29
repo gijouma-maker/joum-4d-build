@@ -242,14 +242,14 @@
       <div class="bt-buehne" id="bt-buehne"></div>
       <p class="bt-text" id="bt-text"></p>
       <input type="range" id="bt-zeit" min="0" max="1000" value="0" data-ein="btZeit" data-sofort="1" aria-label="Zeitleiste">
-      <div class="zeile wrap"><button class="btn hell" id="bt-play" data-akt="btPlay">⏸ Pause</button><button class="btn" data-akt="btLabels">Beschriftung an/aus</button><button class="btn" data-akt="btReel">${ICON.film || '●'} Als Reel speichern</button></div>
+      <div class="zeile wrap"><button class="btn hell" id="bt-play" data-akt="btPlay">Pause</button><button class="btn" data-akt="btLabels">Beschriftung an/aus</button><button class="btn" data-akt="btReel">${ICON.film || '●'} Als Reel speichern</button></div>
       <div class="unter">Bauteil antippen</div>
       <div class="zeile wrap">${PHASEN.map((p, i) => `<button class="chip bt-phase" data-akt="btPhase" data-i="${i}">${i + 1}. ${esc(p[0])}</button>`).join('')}</div>
       <p class="klein grau">Maße wie im echten Holzrahmenbau: Ständer 6 × 12 cm im Raster 62,5 cm, Sparren 8 × 18 cm alle 80 cm, Dachneigung 40°. Mit dem Finger drehen und zoomen.</p>
     </div>`;
   });
   let BT_AUFNAHME = null;
-  AKT.btPlay = () => { const st = AKTIV; if (!st) return; if (st.zeit >= st.ENDE) { st.zeit = 0; st.kamera = true; } st.spielt = !st.spielt; const k = document.getElementById('bt-play'); if (k) k.textContent = st.spielt ? '⏸ Pause' : '▶ Weiter'; };
+  AKT.btPlay = () => { const st = AKTIV; if (!st) return; if (st.zeit >= st.ENDE) { st.zeit = 0; st.kamera = true; } st.spielt = !st.spielt; const k = document.getElementById('bt-play'); if (k) k.textContent = st.spielt ? 'Pause' : '▶ Weiter'; };
   AKT.btLabels = () => { if (AKTIV) AKTIV.labels = !AKTIV.labels; };
   AKT.btPhase = (d) => { if (!AKTIV) return; AKTIV.zuPhase(Number(d.i)); sprich(PHASEN[Number(d.i)][1], true); const k = document.getElementById('bt-play'); if (k) k.textContent = '▶ Weiter'; };
   AKT.btBald = (d) => info(d.n + ' in echtem 3D kommt als Nächstes – in derselben Qualität wie das Holzständerhaus.');

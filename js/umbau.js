@@ -39,7 +39,7 @@ function wandTeile(o, w) {
 function wandElemente(o) { return (losStatus(o).waendeEigen || []).flatMap((w) => wandTeile(o, w)); }
 function waendeKarte(o, d) {
   const L = losStatus(o), W = L.waendeEigen || [];
-  return `<section class="karte" id="waende-karte"><h3>🧱 Wände einziehen & verschieben</h3>
+  return `<section class="karte" id="waende-karte"><h3>${sym('ziegel')}Wände einziehen & verschieben</h3>
     <p class="klein grau">Raum teilen, Nische bauen, Zone abtrennen – die App lässt die Tür frei und plant die Möbel neu um die Wand herum.</p>
     ${W.map((w, i) => `<div class="wand-box">
       <div class="zeile wrap">${Object.entries(WAND_TYPEN).map(([k, t]) => `<button class="chip ${w.typ === k ? 'an' : ''}" data-akt="uwSetz" ${d} data-i="${i}" data-k="typ" data-v="${k}">${t.n}</button>`).join('')}</div>

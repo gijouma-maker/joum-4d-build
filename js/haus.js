@@ -61,12 +61,12 @@ route('haus', () => {
   return kopf('Haus außen planen', 'Dach, Carport, Anbau & mehr – sofort in 3D', '#/projekte?tab=aussen') + `<div class="inhalt haus">
     <div class="studio-3d" id="haus3d"></div>
     <p class="klein grau">Wischen zum Drehen, zwei Finger zum Zoomen. Richtwerte – vor dem Bauen Bauamt & Fachleute fragen.</p>
-    ${warn.length ? `<div class="hinweis klein">${warn.map((x) => '⚠ ' + esc(x)).join('<br>')}</div>` : ''}
-    <section class="karte"><h3>🏠 Haus</h3>
+    ${warn.length ? `<div class="hinweis klein">${warn.map((x) => sym('warn') + ' ' + esc(x)).join('<br>')}</div>` : ''}
+    <section class="karte"><h3>${sym('haus')}Haus</h3>
       ${regler('B', 'Breite', 5, 20, 0.5, ' m', h.B)}${regler('T', 'Tiefe', 5, 16, 0.5, ' m', h.T)}
       <div class="zeile wrap">${[1, 2, 3].map((n) => chip('geschosse', n, n + ' Geschoss' + (n > 1 ? 'e' : '') + (n === 3 ? ' (Aufstockung)' : ''), h.geschosse === n)).join('')}</div>
       <div class="unter">Fassade</div>${farben('fassade', FASSADEN, h.fassade)}</section>
-    <section class="karte"><h3>🔺 Dach</h3>
+    <section class="karte"><h3>${sym('dach')}Dach</h3>
       <div class="zeile wrap">${DACHFORMEN.map(([k, t]) => chip('dach', k, t, h.dach === k)).join('')}</div>
       ${h.dach !== 'flach' ? regler('neigung', 'Dachneigung', 5, 55, 1, '°', h.neigung) : ''}
       ${regler('uT', 'Dachüberstand Traufe (vorne/hinten)', 0, 150, 5, ' cm', h.uT)}${regler('uG', 'Dachüberstand Giebel (Seiten)', 0, 120, 5, ' cm', h.uG)}
@@ -75,7 +75,7 @@ route('haus', () => {
       ${['sattel', 'walm'].includes(h.dach) ? `<div class="unter">Gauben</div><div class="zeile wrap">${[0, 1, 2, 3].map((n) => chip('gauben', n, n ? n + '×' : 'keine', h.gauben === n)).join('')}${h.gauben ? chip('gaubeTyp', 'schlepp', 'Schleppgaube', h.gaubeTyp === 'schlepp') + chip('gaubeTyp', 'giebel', 'Giebelgaube', h.gaubeTyp === 'giebel') : ''}</div>` : ''}
       ${h.dach !== 'flach' ? `<div class="unter">Dachfenster</div><div class="zeile wrap">${[0, 1, 2, 3, 4].map((n) => chip('dachfenster', n, n ? n + '×' : 'keine', h.dachfenster === n)).join('')}</div>` : ''}
     </section>
-    <section class="karte"><h3>🚗 Anbauten & außen</h3>
+    <section class="karte"><h3>${sym('wagen')}Anbauten & außen</h3>
       ${baustein('carport', 'Carport', `<div class="zeile wrap">${SEITEN.map(([k, t]) => chip('carport.seite', k, t, h.carport.seite === k)).join('')}${chip('carport.plaetze', 1, 'Einzel', h.carport.plaetze === 1)}${chip('carport.plaetze', 2, 'Doppel', h.carport.plaetze === 2)}${chip('carport.dach', 'flach', 'Flachdach', h.carport.dach === 'flach')}${chip('carport.dach', 'pult', 'Pultdach', h.carport.dach === 'pult')}</div>${regler('carport.tiefe', 'Länge', 5, 10, 0.5, ' m', h.carport.tiefe)}`)}
       ${baustein('garage', 'Garage', `<div class="zeile wrap">${SEITEN.map(([k, t]) => chip('garage.seite', k, t, h.garage.seite === k)).join('')}${chip('garage.plaetze', 1, 'Einzel', h.garage.plaetze === 1)}${chip('garage.plaetze', 2, 'Doppel', h.garage.plaetze === 2)}</div>`)}
       ${baustein('vordach', 'Vordach über der Haustür', `<div class="zeile wrap">${chip('vordach.art', 'glas', 'Glas', h.vordach.art === 'glas')}${chip('vordach.art', 'holz', 'Holz/Ziegel', h.vordach.art === 'holz')}</div>${regler('vordach.breite', 'Breite', 1.2, 4, 0.1, ' m', h.vordach.breite)}${regler('vordach.tiefe', 'Tiefe', 0.8, 2.5, 0.1, ' m', h.vordach.tiefe)}`)}
@@ -86,10 +86,10 @@ route('haus', () => {
       ${baustein('gartenhaus', 'Gartenhaus', '<p class="klein">Hinten im Garten.</p>')}
       ${baustein('zaun', 'Zaun / Mauer ums Grundstück', `<div class="zeile wrap">${chip('zaun.art', 'sichtschutz', 'Sichtschutz', h.zaun.art === 'sichtschutz')}${chip('zaun.art', 'zaun', 'Stabmatten', h.zaun.art === 'zaun')}${chip('zaun.art', 'mauer', 'Mauer', h.zaun.art === 'mauer')}</div>`)}
     </section>
-    <section class="karte"><h3>💶 Kosten & Bauamt</h3>
+    <section class="karte"><h3>${sym('euro')}Kosten & Bauamt</h3>
       ${bs.length ? bs.map((x) => `<div class="haus-posten"><div class="zeile"><span style="flex:1">${esc(x.t)}</span><b>${euro(x.min)} – ${euro(x.max)}</b></div>${x.hint ? `<span class="klein grau">${esc(x.hint)}</span>` : ''}${x.bauamt ? `<a class="klein" href="#/bauamt?v=${x.bauamt}">Brauche ich eine Genehmigung? →</a>` : ''}</div>`).join('')
         + `<div class="zeile haus-summe"><span style="flex:1">Zusammen ca.</span><b>${euro(sum[0])} – ${euro(sum[1])}</b></div>` : '<p class="klein">Schalte oben ein, was du ändern willst – Kosten und Bauamt-Hinweise erscheinen hier.</p>'}
-      <div class="zeile wrap" style="margin-top:10px"><a class="btn hell" href="#/frage-neu?fach=architekt">💬 Architekt fragen</a><a class="btn hell" href="#/bauamt">Bauamt-Check</a><button class="btn hell" data-akt="hausZurueck">Neu anfangen</button></div>
+      <div class="zeile wrap" style="margin-top:10px"><a class="btn hell" href="#/frage-neu?fach=architekt">${sym('sprechblase')}Architekt fragen</a><a class="btn hell" href="#/bauamt">Bauamt-Check</a><button class="btn hell" data-akt="hausZurueck">Neu anfangen</button></div>
     </section>
   </div>`;
 });
