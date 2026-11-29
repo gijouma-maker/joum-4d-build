@@ -174,12 +174,12 @@ div.schritt { cursor: default; }
 @media (prefers-reduced-motion: reduce) { .fluss, .kabel, .schicht { animation: none; stroke-dashoffset: 0; } }
 
 /* 3D */
-.raum3d { height: 330px; border-radius: 18px; overflow: hidden; border: 1px solid var(--linie); background: #0d0d0d; margin: 8px 0 4px; touch-action: none; }
-.raum3d canvas, .dm-buehne canvas { display: block; touch-action: none; }
+.raum3d { height: 330px; border-radius: 18px; overflow: hidden; border: 1px solid var(--linie); background: #0d0d0d; margin: 8px 0 4px; touch-action: pan-y; }
+.raum3d canvas, .dm-buehne canvas { display: block; touch-action: pan-y !important; }
 .drei-modal { position: fixed; inset: 0; z-index: 50; display: none; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.7); }
 .drei-modal.an { display: flex; }
 .dm-box { width: 100%; max-width: 520px; max-height: 96vh; overflow-y: auto; background: #121212; border: 1px solid #333; border-radius: 22px 22px 0 0; padding: 14px 14px calc(18px + env(safe-area-inset-bottom)); }
-.dm-buehne { height: 52vh; min-height: 280px; border-radius: 16px; overflow: hidden; margin: 8px 0 4px; background: #161616; touch-action: none; }
+.dm-buehne { height: 52vh; min-height: 280px; border-radius: 16px; overflow: hidden; margin: 8px 0 4px; background: #161616; touch-action: pan-y; }
 .dm-text { font-size: .92em; line-height: 1.45; }
 .kat-btn svg { flex: none; }
 
@@ -454,7 +454,7 @@ body.ohne-schwebe #mikro-knopf,body.ohne-schwebe #sprech-knopf{display:none}
 .mk-liste{display:grid;gap:6px}.mk-item{display:flex;align-items:center;gap:12px;border:1px solid rgba(127,127,127,.25);background:transparent;color:inherit;border-radius:12px;padding:10px;font:inherit;text-align:left}.mk-item small{display:block;opacity:.65}.mk-form{width:34px;max-height:34px;background:#9db8d9;border-radius:4px;flex:none;display:block}.mk-plus{font-size:1.4em;color:#f28c28}
 .mf-buehne{margin:8px 0;touch-action:none}.mf-buehne canvas{border-radius:12px;display:block;touch-action:none;max-width:100%}
 
-.studio-plan svg{touch-action:none}.studio-plan rect[data-n]{cursor:grab}
+.studio-plan svg{touch-action:pan-y}.pz-gross svg{touch-action:none}.studio-plan rect[data-n]{cursor:grab}
 .pz-hinweis{text-align:center;margin-top:4px}
 .pz-leiste{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px;padding:8px;border-radius:12px;background:rgba(242,140,40,.12);border:1px solid rgba(242,140,40,.5)}.pz-leiste b{flex-basis:100%;font-size:.9em}
 .studio-plan svg text{pointer-events:none}
@@ -487,7 +487,7 @@ body.ohne-schwebe #mikro-knopf,body.ohne-schwebe #sprech-knopf{display:none}
 .pz-winkel{display:flex;align-items:center;gap:8px;flex-basis:100%;font-size:.85em}.pz-winkel input{flex:1}
 .pz-voll{position:fixed;inset:0;z-index:85;background:var(--bg);overflow:auto;padding:calc(14px + env(safe-area-inset-top)) 14px 90px}
 .pz-kopf{position:sticky;top:0;background:var(--bg);padding:6px 0;z-index:2}.pz-gross svg{width:100%;height:auto}
-.w-plan svg{width:100%;height:auto;touch-action:none;border-radius:12px}.w-raum{cursor:grab}
+.w-plan svg{width:100%;height:auto;touch-action:pan-y;border-radius:12px}.w-raum{cursor:grab}
 .w-zahlen{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.w-zahlen div{background:rgba(127,127,127,.12);border-radius:12px;padding:10px;display:flex;flex-direction:column}
 .druck-leiste{display:flex;gap:8px;padding:14px;position:sticky;top:0;background:var(--bg);z-index:3}
 .druck{padding:0 14px 90px}.dr-kopf{border-bottom:2px solid var(--text);padding:10px 0;margin-bottom:10px}.dr-kopf h1{margin:4px 0}
@@ -523,3 +523,7 @@ body.ohne-schwebe #mikro-knopf,body.ohne-schwebe #sprech-knopf{display:none}
 .doppel{display:inline-flex;align-items:center;gap:5px}.doppel-strich{display:inline-block;width:1px;height:18px;background:currentColor;opacity:.45}.kachel .doppel svg{width:22px;height:22px}
 .weg-karte{grid-template-columns:64px 1fr}.weg-karte>svg{justify-self:center}
 .weg-karte .doppel{grid-row:span 2;color:#fff;font-size:inherit;justify-self:center;gap:4px}.weg-karte .doppel svg{width:27px;height:27px}.weg-karte .doppel .doppel-strich{height:24px}
+
+/* Wischen: 3D-Ansichten und Pläne lassen senkrechtes Scrollen durch; Drehen = waagerecht, Zoomen = zwei Finger */
+.studio-3d canvas,#haus3d canvas,.w-3d canvas{touch-action:pan-y !important}.w-3d.laufen canvas{touch-action:none !important}
+.skizze-flaeche.scrollen{touch-action:pan-y}

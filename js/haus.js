@@ -186,7 +186,7 @@ function hausZeigen(box, h) {
   // Kamera
   const ziel = new T.Vector3(0, H / 2, 0), m = Math.max(B, D, firstH);
   if (HAUS_KAMERA) { cam.position.copy(HAUS_KAMERA); } else cam.position.set(m * 1.3, m * 0.9, m * 1.6);
-  const ctl = new T.OrbitControls(cam, r.domElement); ctl.target.copy(ziel); ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI * 0.48; ctl.minDistance = 6; ctl.maxDistance = 70;
+  const ctl = new T.OrbitControls(cam, r.domElement); ctl.scrollDurch = true; ctl.target.copy(ziel); ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI * 0.48; ctl.minDistance = 6; ctl.maxDistance = 70;
   ctl.addEventListener('change', () => { HAUS_KAMERA = cam.position.clone(); });
   const loop = () => { if (!r.domElement.isConnected) { r.dispose(); return; } ctl.update(); r.render(sc, cam); requestAnimationFrame(loop); };
   loop();

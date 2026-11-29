@@ -881,7 +881,9 @@
 			function onTouchStart( event ) {
 
 				if ( scope.enabled === false ) return;
-				event.preventDefault(); // prevent scrolling
+				// Joum: mit scrollDurch darf ein Finger senkrecht die Seite scrollen (touch-action: pan-y)
+				if ( ! scope.scrollDurch || event.touches.length > 1 ) event.preventDefault(); // prevent scrolling
+				scope._wisch = event.touches.length === 1 ? { x: event.touches[ 0 ].pageX, y: event.touches[ 0 ].pageY, art: '' } : null;
 
 				switch ( event.touches.length ) {
 
@@ -945,6 +947,12 @@
 			function onTouchMove( event ) {
 
 				if ( scope.enabled === false ) return;
+				if ( scope.scrollDurch && event.touches.length === 1 ) {
+					const w = scope._wisch;
+					if ( event.cancelable === false ) return; // Seite scrollt gerade
+					if ( w && ! w.art ) { const dx = Math.abs( event.touches[ 0 ].pageX - w.x ), dy = Math.abs( event.touches[ 0 ].pageY - w.y ); if ( dx + dy < 6 ) return; w.art = dy > dx * 1.2 ? 'scroll' : 'drehen'; }
+					if ( w && w.art === 'scroll' ) return; // senkrecht = Seite scrollen
+				}
 				event.preventDefault(); // prevent scrolling
 
 				switch ( state ) {

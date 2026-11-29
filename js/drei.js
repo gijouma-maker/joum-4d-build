@@ -26,7 +26,7 @@
     const s = opt.schattenGroesse || 6;
     Object.assign(sonne.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 0.5, far: 40 });
     scene.add(sonne);
-    const controls = new T.OrbitControls(camera, renderer.domElement);
+    const controls = new T.OrbitControls(camera, renderer.domElement); controls.scrollDurch = true;
     controls.enableDamping = true; controls.dampingFactor = 0.08;
     controls.autoRotate = opt.drehen !== false; controls.autoRotateSpeed = 1.2;
     controls.addEventListener('start', () => { controls.autoRotate = false; });

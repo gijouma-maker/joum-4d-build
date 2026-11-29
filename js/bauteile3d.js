@@ -183,7 +183,7 @@
     Object.assign(sonne.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 30 }); scene.add(sonne);
     const boden = new T.Mesh(new T.PlaneGeometry(60, 60), new T.MeshStandardMaterial({ color: 0xdedbd4, roughness: 1 })); boden.rotation.x = -Math.PI / 2; boden.position.y = -0.2; boden.receiveShadow = true; scene.add(boden);
     const camera = new T.PerspectiveCamera(38, W / H, 0.05, 80);
-    const controls = new T.OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.dampingFactor = 0.08; controls.target.set(0, 1.5, 0); controls.maxPolarAngle = Math.PI * 0.49; controls.minDistance = 2; controls.maxDistance = 16;
+    const controls = new T.OrbitControls(camera, renderer.domElement); controls.scrollDurch = true; controls.enableDamping = true; controls.dampingFactor = 0.08; controls.target.set(0, 1.5, 0); controls.maxPolarAngle = Math.PI * 0.49; controls.minDistance = 2; controls.maxDistance = 16;
     const haus = hausBauen(); haus.teile.forEach((p) => scene.add(p.m));
     const labelObj = haus.labels.map((l) => { const g = beschriftung(l); scene.add(g); return g; });
     const st = { renderer, scene, camera, controls, haus, labelObj, zeit: 0, spielt: true, laeuft: true, kamera: true, labels: true, phaseVorher: -1, opt, box };

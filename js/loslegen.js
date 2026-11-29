@@ -347,7 +347,8 @@ route('skizze', (id) => {
   return kopf('Skizze zeichnen', p.name, '#/studio/' + p.raum + '?p=' + p.id) + `<div class="inhalt">
     <p class="klein">Zeichne den Grundriss mit dem Finger. „Gerade Linie“ zieht saubere Wände (rastet an den Kästchen ein). Danach „📏 Messen“: Wand antippen, mit dem Bluetooth-Laser messen – das Maß steht sofort an der Wand.</p>
     <div class="zeile wrap"><button class="chip ${SK.modus === 'linie' ? 'an' : ''}" data-akt="skModus" data-m="linie">Gerade Linie</button><button class="chip ${SK.modus === 'frei' ? 'an' : ''}" data-akt="skModus" data-m="frei">Freihand</button><button class="chip ${SK.modus === 'messen' ? 'an' : ''}" data-akt="skMessen">📏 Messen</button><button class="chip" data-akt="skZurueck">↶ Rückgängig</button><button class="chip" data-akt="skLeeren">Alles löschen</button></div>
-    <canvas id="skizze-flaeche" class="skizze-flaeche" width="900" height="900"></canvas>
+    <canvas id="skizze-flaeche" class="skizze-flaeche ${SK.modus === 'messen' ? 'scrollen' : ''}" width="900" height="900"></canvas>
+    <p class="klein grau" style="text-align:center;margin-top:-4px">${SK.modus === 'messen' ? 'Wand antippen zum Messen · Wischen scrollt die Seite' : 'Auf der Fläche wird gezeichnet – zum Scrollen neben der Fläche oder auf den Text wischen'}</p>
     <div class="sk-mess ${SK.modus === 'messen' ? '' : 'aus'}">
       <p class="klein" id="sk-info">${skInfoText()}</p>
       <div class="zeile"><label class="feld" style="flex:1">Länge der gewählten Wand (cm)<input id="sk-mass" inputmode="numeric" data-ein="skMass" placeholder="z. B. 342"></label>

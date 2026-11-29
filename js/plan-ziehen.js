@@ -37,6 +37,7 @@ function pzBinden(box, d, o, konzept) {
   const zuSvg = (ev) => { const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; return [(ev.clientX - r.left) / r.width * vb.width, (ev.clientY - r.top) / r.height * vb.height]; };
   if (PZ.sel && PZ.sel.k === konzept) { const el = svg.querySelector(`rect[data-n="${CSS.escape(PZ.sel.n)}"][data-i="${PZ.sel.i}"]`); if (el) { el.setAttribute('stroke', '#f28c28'); el.setAttribute('stroke-width', '3'); } }
   let drag = null;
+  svg.addEventListener('touchstart', (ev) => { if (ev.target.closest && ev.target.closest('rect[data-n]') && !box.classList.contains('stift-an')) ev.preventDefault(); }, { passive: false });
   svg.addEventListener('pointerdown', (ev) => {
     if (box.classList.contains('stift-an')) return;
     const rect = ev.target.closest('rect[data-n]'); if (!rect) return;

@@ -104,6 +104,7 @@ function wohnungZiehen() {
   const box = document.getElementById('w-plan'); if (!box) return; const svg = box.querySelector('svg');
   const sk = +svg.dataset.sk, x1 = +svg.dataset.x1, y1 = +svg.dataset.y1; let d = null;
   const pos = (e) => { const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; return [(e.clientX - r.left) / r.width * vb.width, (e.clientY - r.top) / r.height * vb.height]; };
+  svg.addEventListener('touchstart', (e) => { if (WKAL || (e.target.closest && e.target.closest('.w-raum'))) e.preventDefault(); }, { passive: false });
   svg.addEventListener('pointerdown', (e) => {
     if (WKAL) { const [px, py] = pos(e); WKAL.p.push([px / sk + x1, py / sk + y1]); if (WKAL.p.length < 2) { render(); return; }
       const [[ax, ay], [bx, by]] = WKAL.p, dist = Math.hypot(bx - ax, by - ay); WKAL = null;
@@ -186,9 +187,10 @@ function wohnung3D(box) {
   tueren.filter((t) => t.haus).forEach((t) => { kiste(1.0, 2.1, 0.06, '#5a3d2b', t.x / 100, 1.05, t.y / 100 + 0.05); if (modus === 'aussen') kiste(1.6, 0.06, 1.0, '#cfcac0', t.x / 100, 2.6, t.y / 100 + 0.5); });
   if (modus === 'aussen' && !W.dachAb) R.forEach((w) => { const m = wMasse(w), o = wRaumObj(w); if (o && o.raum === 'wintergarten') return; kiste(m.B / 100 + 0.2, 0.3, m.T / 100 + 0.2, '#4a4c4f', (w.x + m.B / 2) / 100, H + 0.15, (w.y + m.T / 2) / 100); });
   const cam = new T.PerspectiveCamera(modus === 'laufen' ? 70 : 45, Wd / Hd, 0.05, 300);
+  box.classList.toggle('laufen', modus === 'laufen');
   if (modus === 'laufen') { wLaufen(box, r, sc, cam, mauern, T); return; }
   cam.position.set(cx + gr * 0.5, gr * (modus === 'aussen' ? 0.6 : 1.1), cz + gr * 1.1);
-  const ctl = new T.OrbitControls(cam, r.domElement); ctl.target.set(cx, modus === 'aussen' ? 1.2 : 0, cz); ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI * 0.48;
+  const ctl = new T.OrbitControls(cam, r.domElement); ctl.scrollDurch = true; ctl.target.set(cx, modus === 'aussen' ? 1.2 : 0, cz); ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI * 0.48;
   if (modus === 'aussen') box.insertAdjacentHTML('beforeend', `<button class="studio-innen" data-akt="wDachAb">${W.dachAb ? 'Dach drauf' : 'Dach ab'}</button>`);
   const loop = () => { if (!r.domElement.isConnected) { r.dispose(); return; } ctl.update(); r.render(sc, cam); requestAnimationFrame(loop); }; loop();
 }
