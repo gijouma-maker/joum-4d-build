@@ -954,7 +954,12 @@
         const sky = new T.Sky(); sky.scale.setScalar(450);
         const u = sky.material.uniforms; u.turbidity.value = 6; u.rayleigh.value = 1.6; u.mieCoefficient.value = 0.005; u.mieDirectionalG.value = 0.8;
         const sonne = new T.Vector3().setFromSphericalCoords(1, T.MathUtils.degToRad(58), T.MathUtils.degToRad(200)); u.sunPosition.value.copy(sonne);
-        sc.add(sky); sc.environment = pm.fromScene(sky).texture; return { sky, sonne };
+        sc.add(sky);
+        // Umgebungslicht NICHT aus dem Himmel rechnen: die Sonnenscheibe hat riesige Werte → auf Handy-GPUs (Half-Float) unendlich → alles schwarz.
+        // Stattdessen sanftes Raumlicht sofort und das echte Garten-HDRI (Poly Haven, CC0) sobald geladen.
+        if (T.RoomEnvironment) sc.environment = pm.fromScene(new T.RoomEnvironment(), 0.04).texture; sc.environmentIntensity = 0.45;
+        if (window.J4D_HDRI) { const re0 = sc.environment; window.J4D_HDRI(renderer, 'park').then((e) => { if (sc.environment === re0 && e) sc.environment = e; }).catch(() => {}); }
+        return { sky, sonne };
       }
       if (T.RoomEnvironment) sc.environment = pm.fromScene(new T.RoomEnvironment(), 0.04).texture; if (window.J4D_HDRI) { const re0 = sc.environment; window.J4D_HDRI(renderer, 'apartment').then((e) => { if (sc.environment === re0) sc.environment = e; }).catch(() => {}); }
     } catch (e) { console.warn(e); }
@@ -1108,6 +1113,62 @@
         for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, st = mesh(new T.DodecahedronGeometry(0.18 + Math.random() * 0.1), mat('#9a948c', { roughness: 1 })); st.position.set(c.x + Math.cos(a) * e.w / 2, 0.08, c.z + Math.sin(a) * e.h / 2); st.visible = false; sc.add(st); schichten.wasser.push(st); }
       } else if (e.k === 'hecke') {
         const he = mesh(new T.BoxGeometry(e.w, 1.6, Math.max(0.5, e.h)), mat(v.stil === 'lounge' ? '#6e5a4a' : '#2f5f22', { roughness: 1 })); he.position.set(c.x, 0.8, c.z); he.scale.y = 0.01; he.visible = false; he.userData.pflanze = { max: 1, jahre: 4, hecke: true }; sc.add(he); schichten.pflanzen.push(he);
+      } else if (e.k === 'pergola') {
+        // Lamellen-Pergola (Alu anthrazit) über der Terrasse
+        const g = new T.Group(), fa = '#3a3b3d', hp = 2.5;
+        [[0.08, 0.08], [e.w - 0.08, 0.08], [0.08, e.h - 0.08], [e.w - 0.08, e.h - 0.08]].forEach(([x, z]) => g.add(kiste(0.12, hp, 0.12, fa, x - e.w / 2, hp / 2, z - e.h / 2)));
+        g.add(kiste(e.w, 0.16, 0.1, fa, 0, hp, -e.h / 2 + 0.05)); g.add(kiste(e.w, 0.16, 0.1, fa, 0, hp, e.h / 2 - 0.05));
+        g.add(kiste(0.1, 0.16, e.h, fa, -e.w / 2 + 0.05, hp, 0)); g.add(kiste(0.1, 0.16, e.h, fa, e.w / 2 - 0.05, hp, 0));
+        for (let x = -e.w / 2 + 0.2; x < e.w / 2 - 0.1; x += 0.22) { const l = kiste(0.04, 0.16, e.h - 0.1, '#4a4b4e', x, hp + 0.02, 0); l.rotation.z = 0.5; g.add(l); }
+        g.position.set(c.x, 0.1, c.z); g.visible = false; sc.add(g); schichten.bau.push(g);
+      } else if (e.k === 'kueche') {
+        const g = new T.Group(); g.add(kiste(e.w, 0.86, e.h, '#4a4c50', 0, 0.43, 0)); g.add(kiste(e.w + 0.04, 0.05, e.h + 0.04, '#d8d4cc', 0, 0.885, 0, { roughness: 0.4 }));
+        g.add(kiste(0.75, 0.18, 0.5, '#202124', -e.w / 2 + 0.55, 1.0, 0, { metalness: 0.6, roughness: 0.3 })); g.add(kiste(0.4, 0.04, 0.32, '#9aa0a6', e.w / 2 - 0.45, 0.9, 0, { metalness: 0.8, roughness: 0.2 }));
+        for (let x = -e.w / 2 + 0.3; x < e.w / 2; x += 0.6) g.add(kiste(0.55, 0.7, 0.01, '#5a5d62', x + 0.0, 0.42, e.h / 2 + 0.005));
+        g.position.set(c.x, 0.13, c.z); g.visible = false; sc.add(g); schichten.bau.push(g);
+      } else if (e.k === 'feuer') {
+        const g = new T.Group(), r = Math.min(e.w, e.h) / 2;
+        const ki = mesh(new T.CircleGeometry(r, 40), new T.MeshStandardMaterial({ map: TX.kies(e.w, e.h), roughness: 1 })); ki.rotation.x = -Math.PI / 2; ki.position.y = 0.03; g.add(ki);
+        const scha = mesh(new T.CylinderGeometry(0.45, 0.22, 0.32, 28), mat('#8a4a2a', { roughness: 0.85, metalness: 0.3 })); scha.position.y = 0.2; g.add(scha);
+        const flamme = mesh(new T.ConeGeometry(0.22, 0.5, 12), new T.MeshStandardMaterial({ color: '#ff8a2a', emissive: '#ff6a10', emissiveIntensity: 0 })); flamme.position.y = 0.6; flamme.visible = false; g.add(flamme); schichten.licht.push(flamme);
+        const fl = new T.PointLight(0xff9a40, 0, 7, 1.5); fl.position.set(0, 0.9, 0); g.add(fl); schichten.licht.push(fl);
+        for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.4, b = kiste(1.3, 0.45, 0.4, '#a07850', Math.cos(a) * r * 0.78, 0.225, Math.sin(a) * r * 0.78); b.rotation.y = -a + Math.PI / 2; g.add(b); }
+        g.position.set(c.x, 0, c.z); g.visible = false; sc.add(g); schichten.bau.push(g);
+      } else if (e.k === 'sauna') {
+        // Fasssauna aus Thermoholz
+        const g = new T.Group(), r = Math.min(1.1, e.h / 2);
+        const fass = mesh(new T.CylinderGeometry(r, r, e.w, 28, 1), new T.MeshStandardMaterial({ map: TX.holz(e.w * 2, 2, '#9a6a42'), roughness: 0.8 })); fass.rotation.z = Math.PI / 2; fass.position.y = r + 0.1; g.add(fass);
+        [-1, 1].forEach((sd) => { const st = mesh(new T.CircleGeometry(r * 0.98, 28), mat('#7a5232')); st.position.set(sd * (e.w / 2 + 0.005), r + 0.1, 0); st.rotation.y = sd * Math.PI / 2; g.add(st); });
+        g.add(kiste(0.03, 1.5, 0.6, '#2a2a2a', e.w / 2 + 0.02, 0.95, 0, { metalness: 0.2, roughness: 0.2 }));
+        [-e.w / 3, e.w / 3].forEach((x) => g.add(kiste(0.12, 0.2, r * 1.6, '#5a3f2a', x, 0.1, 0)));
+        const ofen = zyl(0.06, 0.6, '#222', -e.w / 3, r * 2 + 0.3, 0); g.add(ofen);
+        g.position.set(c.x, 0, c.z); g.visible = false; sc.add(g); schichten.bau.push(g);
+      } else if (e.k === 'badefass') {
+        const g = new T.Group(), r = Math.min(e.w, e.h) / 2 - 0.1;
+        const fass = mesh(new T.CylinderGeometry(r, r, 1.0, 32, 1, true), new T.MeshStandardMaterial({ map: TX.holz(4, 1, '#7a5034'), roughness: 0.8, side: T.DoubleSide })); fass.position.y = 0.6; g.add(fass);
+        const wa = mesh(new T.CircleGeometry(r - 0.05, 32), new T.MeshStandardMaterial({ map: TX.wasser(), roughness: 0.05, metalness: 0.2 })); wa.rotation.x = -Math.PI / 2; wa.position.y = 0.95; g.add(wa);
+        [0.25, 0.95].forEach((y) => { const ri = mesh(new T.TorusGeometry(r + 0.01, 0.02, 6, 40), mat('#2a2a2a', { metalness: 0.7 })); ri.rotation.x = Math.PI / 2; ri.position.y = y; g.add(ri); });
+        g.add(kiste(0.6, 0.35, 0.4, '#5a3f2a', 0, 0.18, r + 0.25));
+        g.position.set(c.x, 0, c.z); g.visible = false; sc.add(g); schichten.bau.push(g);
+      } else if (e.k === 'dusche') {
+        const g = new T.Group(); g.add(mesh(new T.BoxGeometry(e.w, 0.06, e.h), new T.MeshStandardMaterial({ map: TX.holz(e.w, e.h, '#a07850') })).translateY(0.05));
+        g.add(kiste(0.1, 2.3, 0.1, '#5a3f2a', -e.w / 2 + 0.1, 1.15, 0)); g.add(zyl(0.02, 0.5, '#9aa0a6', -e.w / 2 + 0.35, 2.25, 0, { metalness: 0.9, roughness: 0.2 }).rotateZ(Math.PI / 2)); g.add(zyl(0.12, 0.03, '#9aa0a6', -e.w / 2 + 0.6, 2.2, 0, { metalness: 0.9, roughness: 0.2 }));
+        g.position.set(c.x, 0, c.z); g.visible = false; sc.add(g); schichten.bau.push(g);
+      } else if (e.k === 'zisterne') {
+        const g = new T.Group(); g.add(zyl(0.4, 0.06, '#7a7a78', 0, 0.04, 0)); g.add(zyl(0.05, 0.9, '#3a6a8a', 0.6, 0.45, 0)); g.add(kiste(0.25, 0.2, 0.1, '#3a6a8a', 0.6, 0.9, 0));
+        g.position.set(c.x, 0, c.z); g.visible = false; sc.add(g); schichten.bau.push(g);
+      } else if (e.k === 'praerie' || e.k === 'regengarten') {
+        // vielschichtige Pflanzung: Gräser (Kegel), Stauden-Ähren, Kugelblüten
+        platte(e.k === 'praerie' ? TX.kies(e.w, e.h) : TX.erde(e.w, e.h), 0.05, 0.025, schichten.beet);
+        if (e.k === 'regengarten') for (let i = 0; i < 10; i++) { const st = mesh(new T.DodecahedronGeometry(0.12 + Math.random() * 0.1), mat('#8a8680', { roughness: 1 })); st.position.set(c.x + (Math.random() - 0.5) * e.w * 0.9, 0.08, c.z + (Math.random() - 0.5) * e.h * 0.9); st.visible = false; sc.add(st); schichten.beet.push(st); }
+        const n = Math.min(90, Math.round(e.w * e.h * 5)), farben = e.k === 'praerie' ? ['#c9a860', '#b89a50', '#8fb060', '#7a5ab8', '#d9783a', '#e8d36a'] : ['#5c8a3a', '#6fa050', '#7a5ab8', '#e58fb5'];
+        for (let i = 0; i < n; i++) { const art = i % 3, f = farben[i % farben.length], hoch = 0.45 + Math.random() * 0.6;
+          const pf = art === 0 ? mesh(new T.ConeGeometry(0.24, hoch * 1.2, 7), mat(f, { roughness: 0.95 })) : art === 1 ? mesh(new T.CylinderGeometry(0.04, 0.08, hoch, 5), mat(f)) : mesh(new T.SphereGeometry(0.14, 8, 6), mat(f));
+          pf.position.set(c.x - e.w / 2 + 0.2 + Math.random() * (e.w - 0.4), art === 2 ? hoch : hoch / 2, c.z - e.h / 2 + 0.2 + Math.random() * (e.h - 0.4)); pf.visible = false; pf.userData.pflanze = { max: 1, jahre: 3 }; sc.add(pf); schichten.pflanzen.push(pf); }
+      } else if (e.k === 'pflanzwand') {
+        const g = new T.Group(); g.add(kiste(e.w, 1.8, 0.12, '#3f7a2a', 0, 0.9, 0, { roughness: 1 }));
+        for (let i = 0; i < 40; i++) g.add(mesh(new T.SphereGeometry(0.06, 6, 5), mat(['#e58fb5', '#ffffff', '#e8d36a', '#b8a0e8'][i % 4]), (Math.random() - 0.5) * e.w * 0.95, 0.2 + Math.random() * 1.5, 0.08));
+        g.position.set(c.x, 0, c.z); g.visible = false; sc.add(g); schichten.bau.push(g);
       } else if (e.k === 'haus') {
         const g = new T.Group(); g.add(mesh(new T.BoxGeometry(e.w, 2.2, e.h), new T.MeshStandardMaterial({ map: TX.holz(e.w, 2, '#7a5a3a') })).translateY(1.1));
         const d2 = mesh(new T.CylinderGeometry(0.01, e.h * 0.62, e.w + 0.3, 3), mat('#3a3a3a')); d2.rotation.z = Math.PI / 2; d2.position.y = 2.5; d2.scale.set(1, 1, 0.5); g.add(d2);
@@ -1133,7 +1194,7 @@
       { id: 'aushub', n: 'Aushub', d: 2.8, txt: 'Aushub für Terrasse, Weg und Teich (25–35 cm)', kam: [V(tc.x + 4, 3.2, tc.z + 6), tc] },
       { id: 'unterbau', n: 'Unterbau', d: 2.8, txt: 'Schotter einbauen und verdichten, Gefälle 2 % vom Haus weg', kam: [V(tc.x + 3, 2.2, tc.z + 4.5), tc, V(tc.x - 2, 2, tc.z + 4)] },
       { id: 'belag', n: 'Terrasse & Wege', d: 3.6, txt: (terr ? 'Terrasse: ' + BELAEGE[terr.mat || 'holz'].n + ' verlegen' : 'Beläge verlegen'), kam: [V(tc.x - 3, 1.4, tc.z + 3.2), tc, V(tc.x + 3, 1.6, tc.z + 3.5)] },
-      { id: 'beete', n: 'Beete & Bauten', d: 3, txt: 'Beete, Hochbeete (Wühlmausgitter!), Teich und Gartenhaus', kam: [V(L * 0.2, 3.5, Tt * 0.7), V(0, 0, Tt * 0.15)] },
+      { id: 'beete', n: 'Beete & Bauten', d: 3.6, txt: (() => { const nm = { pergola: 'Pergola', kueche: 'Outdoor-Küche', feuer: 'Feuerstelle', sauna: 'Sauna', badefass: 'Badefass', dusche: 'Außendusche', zisterne: 'Zisterne', regengarten: 'Regengarten', praerie: 'Präriebeete', pflanzwand: 'Pflanzwand', hochbeet: 'Hochbeete', teich: 'Teich', haus: 'Gartenhaus', beet: 'Beete' }, da = [...new Set(v.elemente.map((e) => nm[e.k]).filter(Boolean))]; return da.slice(0, 4).join(', ') || 'Beete und Bauten'; })(), kam: [V(L * 0.55, gr * 0.45, Tt * 0.95), V(0, 0, 0), V(-L * 0.35, gr * 0.4, Tt * 0.9)] },
       { id: 'rasen', n: 'Rasen', d: 2.5, txt: 'Rollrasen auslegen und wässern', kam: [V(-L * 0.3, 2.6, Tt * 0.6), V(0, 0, 0)] },
       { id: 'pflanzen', n: 'Pflanzen', d: 2.6, txt: 'Bäume, Sträucher und Stauden pflanzen – Abstand nach Endgröße', kam: [V(L * 0.4, 3, Tt * 0.2), V(0, 1, Tt * 0.3)] },
       { id: 'wachsen', n: '5 Jahre', d: 7, txt: (t, k) => ['Frühling', 'Sommer', 'Herbst', 'Winter'][Math.floor(k * 20) % 4] + ' · Jahr ' + Math.min(5, 1 + Math.floor(k * 5)), kam: [V(L * 0.75, gr * 0.55, Tt * 1.05), V(0, 0.5, 0), V(-L * 0.6, gr * 0.5, Tt * 1.0)] },
@@ -1155,8 +1216,8 @@
       });
       schichten.rasen.forEach((r) => r.material.color.set(kw > 0 && saison === 3 ? '#c8d0c0' : kw > 0 && saison === 2 ? '#b7c48a' : '#ffffff'));
       // Abend: Sonne runter, Lichter an
-      const ka = f.k('abend', t); so.intensity = 1.1 - 0.9 * leicht(ka); f.renderer.toneMappingExposure = 0.85 - 0.45 * leicht(ka);
-      schichten.licht.forEach((l) => { if (l.isLight) l.intensity = 1.6 * leicht(ka); else l.material.emissiveIntensity = 2 * leicht(ka); });
+      const ka = f.k('abend', t); so.intensity = 1.1 - 0.9 * leicht(ka); f.renderer.toneMappingExposure = 0.85 - 0.45 * leicht(ka); sc.environmentIntensity = 0.45 * (1 - 0.88 * leicht(ka)); if (f.look && f.look.sky) f.look.sky.visible = ka < 0.6; f.renderer.setClearColor(ka > 0.6 ? 0x0b1020 : 0x0a0a0a);
+      schichten.licht.forEach((l) => { if (l.isLight) l.intensity = 1.6 * leicht(ka); else { l.material.emissiveIntensity = 2 * leicht(ka); if (l.isMesh && l.geometry.type === 'ConeGeometry') l.visible = ka > 0.05; } });
     };
     f.start();
   };

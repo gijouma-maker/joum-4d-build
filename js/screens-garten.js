@@ -43,14 +43,16 @@ function gartenSVG(v, mini) {
   v.elemente.forEach((e) => {
     if (e.r != null) { baeume.push(e); return; }
     if (e.k === 'licht') { [0, 2.5, 5].forEach((dy) => { if (e.y + dy < T) fl.push(`<circle cx="${e.x}" cy="${e.y + dy}" r="${fs * 0.4}" fill="#ffd27a"/>`); }); return; }
-    const basis = { terrasse: e.mat ? BELAEGE[e.mat].farbe : '#c9b89c', weg: '#b3a58c', kies: '#d2cbbb', teich: s === 3 ? '#a8c4d8' : '#3a7ab8', spiel: '#d6be8c', sand: '#ead9a0', haus: '#8a6a4a' }[e.k];
+    if (e.k === 'pergola') { fl.push(`<rect x="${e.x}" y="${e.y}" width="${e.w}" height="${e.h}" fill="none" stroke="#333" stroke-width="0.12"/>`); for (let x = e.x + 0.25; x < e.x + e.w; x += 0.35) fl.push(`<line x1="${x}" y1="${e.y}" x2="${x}" y2="${e.y + e.h}" stroke="rgba(40,40,40,.45)" stroke-width="0.06"/>`); return; }
+    if (['feuer', 'badefass', 'zisterne'].includes(e.k)) { const cx = e.x + e.w / 2, cy = e.y + e.h / 2, r = Math.min(e.w, e.h) / 2; fl.push(e.k === 'feuer' ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#d2cbbb"/><circle cx="${cx}" cy="${cy}" r="${r * 0.82}" fill="none" stroke="#8a6a4a" stroke-width="0.35"/><circle cx="${cx}" cy="${cy}" r="${r * 0.25}" fill="#e2702a"/>` : e.k === 'badefass' ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#7a5034"/><circle cx="${cx}" cy="${cy}" r="${r * 0.8}" fill="#4a90c0"/>` : `<circle cx="${cx}" cy="${cy}" r="${r * 0.6}" fill="#8a8a88" stroke="#555" stroke-width="0.05"/>`); if (e.n && !mini) fl.push(`<text x="${cx}" y="${cy + r + fs * 0.9}" text-anchor="middle" font-size="${fs * 1.1}" fill="#111" font-family="Jost" opacity="0.85">${esc(e.n)}</text>`); return; }
+    const basis = { terrasse: e.mat ? BELAEGE[e.mat].farbe : '#c9b89c', weg: '#b3a58c', kies: '#d2cbbb', teich: s === 3 ? '#a8c4d8' : '#3a7ab8', spiel: '#d6be8c', sand: '#ead9a0', haus: '#8a6a4a', kueche: '#5a5a5a', sauna: '#9a7048', dusche: '#a08060' }[e.k];
     const f = basis || farbe(e.k) || '#777';
-    const op = ['beet', 'hochbeet', 'insel', 'lavendel', 'hecke'].includes(e.k) ? reife : 1;
-    const rx = ['beet', 'insel', 'teich'].includes(e.k) ? Math.min(e.w, e.h) / 2.2 : 0.15;
+    const op = ['beet', 'hochbeet', 'insel', 'lavendel', 'hecke', 'praerie', 'regengarten', 'pflanzwand'].includes(e.k) ? reife : 1;
+    const rx = ['beet', 'insel', 'teich', 'praerie', 'regengarten'].includes(e.k) ? Math.min(e.w, e.h) / 2.2 : 0.15;
     fl.push(`<rect x="${e.x}" y="${e.y}" width="${e.w}" height="${e.h}" rx="${rx}" fill="${f}" opacity="${op}"/>`);
     if (e.k === 'terrasse') for (let x = e.x + 0.5; x < e.x + e.w; x += (e.mat === 'stein' || e.mat === 'beton' ? 0.6 : 0.2)) fl.push(`<line x1="${x}" y1="${e.y}" x2="${x}" y2="${e.y + e.h}" stroke="rgba(0,0,0,.15)" stroke-width="0.03"/>`);
     if (e.k === 'hochbeet') fl.push(`<rect x="${e.x}" y="${e.y}" width="${e.w}" height="${e.h}" fill="none" stroke="#7a5a3a" stroke-width="0.2"/>`);
-    if (['beet', 'insel', 'lavendel', 'hochbeet'].includes(e.k) && s < 3 && !mini) {
+    if (['beet', 'insel', 'lavendel', 'hochbeet', 'praerie', 'regengarten'].includes(e.k) && (s < 3 || e.k === 'praerie') && !mini) {
       const n = Math.min(80, Math.round(e.w * e.h * (0.6 + jahr * 0.3)));
       for (let i = 0; i < n; i++) { const px = e.x + 0.2 + ((i * 7.3) % Math.max(0.1, e.w - 0.4)), py = e.y + 0.2 + ((i * 3.7) % Math.max(0.1, e.h - 0.4)); fl.push(`<circle cx="${px.toFixed(2)}" cy="${py.toFixed(2)}" r="${(0.12 + jahr * 0.03).toFixed(2)}" fill="${['#fff3b0', '#ff9ec2', '#c7a3ff', '#ffb36b'][(i + s) % 4]}" opacity="0.9"/>`); }
     }
@@ -81,6 +83,7 @@ route('garten', () => {
     <div class="raster2"><label class="feld">Länge am Haus (m)<input inputmode="decimal" value="${zahl(G.L)}" data-ein="gMass" data-k="L"></label><label class="feld">Tiefe (m)<input inputmode="decimal" value="${zahl(G.T)}" data-ein="gMass" data-k="T"></label></div>
     <div class="klein">Terrasse aus …</div><div class="chips">${Object.entries(BELAEGE).map(([k, b]) => chip('belag', k, b.n)).join('')}</div>
     <div class="chips">${chip('kinder', true, 'Kinder')}${chip('teich', true, 'Mit Teich')}${chip('teich', false, 'Ohne Teich')}${chip('rasen', false, 'Ohne Rasen')}${chip('pflege', 'gering', 'Pflegeleicht')}${chip('licht', true, 'Gartenlicht')}${chip('terrasse', 'groesser', 'Terrasse größer')}</div>
+    <div class="klein">Trends 2026 dazu …</div><div class="chips">${chip('pergola', true, 'Pergola')}${chip('kueche', true, 'Outdoor-Küche')}${chip('feuer', true, 'Feuerstelle')}${chip('sauna', true, 'Sauna')}${chip('badefass', true, 'Badefass')}${chip('regengarten', true, 'Regengarten')}${chip('zisterne', true, 'Zisterne')}${chip('pflanzwand', true, 'Pflanzwand')}${chip('hund', true, 'Mit Hund')}</div>
     <a class="btn voll" href="#/assistent">${ICON.mikro} Mit dem Assistenten planen (sprechen oder schreiben)</a>
     <div class="zeile vorschlag-kopf"><button class="rund" aria-label="Vorheriger Vorschlag" data-akt="gV" data-r="-1">‹</button>
       <div style="flex:1;text-align:center"><div class="klein">Vorschlag ${G.v + 1} von ${liste.length} · Pflege ${v.pflege} · ca. ${euro(v.summe)}</div><b class="gross-titel">${esc(v.name)}</b><div class="klein">Terrasse: ${esc(BELAEGE[v.belag].n)}</div></div>
