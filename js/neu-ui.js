@@ -132,6 +132,7 @@ route('start', () => {
 });
 /* ---------- Neues Projekt ---------- */
 route('neu', () => kopf('Neues Projekt', 'Wie möchtest du starten?', '#/') + `<div class="inhalt nu-neu">
+  <a class="nu-weg nu-weg-haupt" href="#/grundriss"><b>${sym('dokument')}Grundriss hochladen</b><span>PDF, Foto, Screenshot oder Scan – Räume, Türen und Fenster werden automatisch erkannt.</span></a>
   <button class="nu-weg" data-akt="nuNeu" data-w="skizze"><b>${sym('stift')}Grundriss skizzieren</b><span>Mit dem Finger Wände ziehen – Räume werden erkannt, dann 3D Raum für Raum.</span></button>
   <button class="nu-weg" data-akt="nuNeu" data-w="foto"><b>${sym('kamera')}Foto, Plan oder Vorbild</b><span>Raum fotografieren, Grundriss-Bild hochladen oder Inspiration zeigen.</span></button>
   <p class="klein grau">Oder einen einzelnen Raum mit Standardmaßen (später änderbar):</p>

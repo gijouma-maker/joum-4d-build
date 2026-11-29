@@ -78,6 +78,18 @@
 - ☐ Kostenbremse: Limits je Nutzer/Tag, Abo-Stufen, Missbrauchsschutz
 - ☐ Inhaltsprüfung von Uploads (keine fremden geschützten Inhalte, keine personenbezogenen Daten Dritter in Bildern veröffentlichen)
 
+## 6a. Null Kosten pro Kunde (Grundregel für jeden Server-Ausbau)
+Ziel: Wenn ein Kunde Bilder, Videos oder Erkennungen abruft, kostet dich das **nichts extra**. Vor jeder neuen Server-Funktion prüfen:
+- ☑ Grundriss-Erkennung (PDF, Foto, Screenshot) läuft **im Handy des Kunden**: pdf.js + eigene Wand-Erkennung + Tesseract-Texterkennung (alles Open Source, Apache-2.0, liegt in `js/vendor/pdf` und `js/vendor/ocr`). Kein Upload, keine Kosten
+- ☑ Fotorealistische Bilder (Pathtracer), Videos (Aufnahme im Browser), 3D, HDRI-Licht: alles **im Gerät** gerechnet → 0 € pro Abruf
+- ☑ Dateien (Modelle, HDRI, Texterkennung ~13 MB) liegen als statische Dateien auf Cloudflare Pages: Datenverkehr kostenlos und unbegrenzt, keine Kosten pro Download. Einzeldatei-Grenze 25 MB beachten
+- ☐ **Keine bezahlten KI-Schnittstellen pro Aufruf** für Bilder/Videos (kein OpenAI-Bild, Runway, Kling, Higgsfield o. Ä. auf deine Rechnung). Wenn KI-Server, dann nur **eigenes Open-Source-Modell** auf eigenem Server zum Festpreis
+- ☐ KI-Server für schwierige Pläne/Handskizzen ist vorbereitet: in `js/konfig.js` `kiServer: 'https://…'` eintragen → Knopf „Mit KI-Server erkennen“ erscheint. Schnittstelle: `POST /grundriss` (JPEG) → `{ linien:[[x1,y1,x2,y2]], oeff:[{x,y,b,o}], cmPx }`. Ohne Eintrag bleibt alles im Handy
+- ☐ Server nur mit **festem Monatspreis** (z. B. eigener Rechner zu Hause oder Mietserver mit fester Pauschale, kein „pay per use“). Ausgaben-Grenze beim Anbieter auf 0 € Zusatzkosten stellen bzw. Budget-Alarm
+- ☐ Erzeugte Bilder/Videos der Kunden **nicht auf deinem Server speichern** (bleiben im Handy bzw. Google Drive des Kunden). Falls doch Cloud: Cloudflare R2 (kein Gebühr für Abrufe) mit festen Größen-Grenzen pro Kunde
+- ☐ Limits je Kunde/Tag am Server (z. B. 20 Erkennungen), Warteschlange statt mehr Rechenleistung, Ergebnisse zwischenspeichern (gleiche Datei nicht zweimal rechnen)
+- ☐ Kein Dienst, der pro Nutzer oder pro Anfrage abrechnet, ohne dass du es vorher bestätigst
+
 ## 7. Marktplatz (Kunde ↔ Handwerker)
 - ☐ Echte Handwerker-Konten (statt Beispieldaten), Prüfung: Handwerksrolle (Meisterpflicht), Gewerbe, Haftpflicht – mit Ablaufdatum/Erinnerung
 - ☐ Score-Regeln fair, Einspruch möglich, Bewertungen nur nach echtem Auftrag
@@ -178,3 +190,5 @@
 - ☑ Anschlüsse & Leitungen automatisch aus der Planung (Strom/400 V, Wasser, Abwasser DN, Lüftung, TV-Leerrohr, LAN, Licht); Kücheninsel ohne/Koch-/Spülinsel → Leitungen im Boden; ohne Fenster → Lüftung Pflicht
 - ☐ **KI-Server Foto → Objekt (Ablauf):** Foto (echt oder von anderer KI gestaltet) hochladen → Server-Bild-KI liefert JSON: Raumtyp, geschätzte Maße, Fenster/Türen, Objekte mit Art + Lage (z. B. „Insel mit Kochfeld“, „TV an Wand“) → App übernimmt es in den Raum, prüft mit den eigenen Regeln (platzieren/pruefen, Anschlüsse) → 3D → 4D-Bauablauf. Unsichere Erkennung (z. B. Insel mit/ohne Kochfeld) fragt die App kurz nach. Maße aus KI-Bildern sind geschätzt → einmal messen (Laser/Zollstock) bestätigen
 - ☐ **Abo statt Bezahlen pro Anfrage:** KI-Funktionen im Abo enthalten mit fairem Monatskontingent (z. B. Basis: einige Foto-Analysen, Pro: viele, Profi/Handwerker: sehr viele), kein Preis pro Klick. Kosten intern pro Anfrage beobachten (Bild-Analyse grob Cent-Bereich, Bild-/Videoerzeugung deutlich teurer) → Videos sparsam/als Pro-Funktion. Ergebnisse speichern (gleiches Foto nicht doppelt analysieren), Warteschlange, Missbrauchsschutz
+- ☑ Grundriss hochladen (PDF, Foto, Screenshot, Scan) mit automatischer Erkennung im Handy: Wände, Räume, Türen/Fenster, Raumnamen und m² (Texterkennung), Maßstab aus m²-Angaben oder einer eingetippten Wandlänge; Vorschau über dem Original; „Passt → 3D“ (direkt eingerichtet), „Im Plan korrigieren“ (Plan liegt unter der Skizze, Werkzeug „Wand löschen“), „Selbst nachzeichnen“. ☐ KI-Server-Weg vorbereitet (6a)
+- ☑ Sprachbefehl als Gesprächsmodus: Mikrofon einmal antippen → hört dauerhaft zu, führt jeden Satz aus, kein Eintippen. Neue Befehle im 3D: Raumnamen, „nächster Raum“, „Abend“, „Tour“, „Video“, „Foto“, „Ideen“, „Möbel“, „Stil“, „Pläne“, „Schnitt“, „Rundgang“, „Kosten“, „Heizlast“, „Stopp“

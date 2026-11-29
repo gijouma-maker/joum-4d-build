@@ -20,6 +20,26 @@ function absicht(text) {
   if (/hilfe|was kann ich sagen|befehle/.test(t)) return { sag: 'Du kannst zum Beispiel sagen: Ich will mein Bad fliesen. Quittung speichern. Wie geht es weiter? Raum messen. Garten planen. Einkaufsliste. Handwerker finden. Bauablauf zeigen.' };
   if (/wie geht es weiter|was jetzt|nächste[rn]? schritt|was muss ich (jetzt )?machen|weiter machen/.test(t)) { if (!p) return absicht('projekt anlegen'); const w = wasJetzt(p); return { route: '#/projekt/' + p.id, ziel: '.was-jetzt .btn', sag: w.text + ' Tippe auf den blinkenden Knopf.' }; }
   if (/vorlesen|lies vor/.test(t)) return { aktion: () => AKT.vorlesen() };
+  // 3D-Rundgang & Planen per Stimme
+  const im3D = /^#\/skizze3d\//.test(location.hash), klick = (sel, sag) => ({ aktion: () => { const k = document.querySelector(sel); if (k) k.click(); }, sag });
+  if (/grundriss|plan hochladen|pdf|screenshot hochladen|skizze hochladen/.test(t)) return { route: '#/grundriss', ziel: 'label.datei-knopf', sag: 'Tippe auf den blinkenden Knopf und wähle deinen Grundriss – PDF, Foto oder Screenshot.' };
+  if (/neues projekt|neu anfangen|neuer raum/.test(t)) return { route: '#/neu', sag: 'Was möchtest du planen?' };
+  if (im3D) {
+    if (/nächste[rn]? raum|weiter/.test(t)) return klick('[data-akt="nuWeiter"]', 'Nächster Raum.');
+    const chip = [...document.querySelectorAll('[data-akt="s3RaumChip"]')].find((c) => t.includes(c.textContent.trim().toLowerCase().split(' ')[0])); if (chip) return { aktion: () => chip.click(), sag: chip.textContent.trim() + '.' };
+    if (/abend|nacht|dunkel/.test(t) || /\btag\b|hell/.test(t)) return klick('[data-akt="s3Abend"]', 'Licht gewechselt.');
+    if (/tour|rundflug|zeig mir alles/.test(t)) return klick('[data-akt="s3Tour"]', 'Ich zeige dir die Wohnung.');
+    if (/video|aufnehm/.test(t)) return klick('[data-akt="s3Aufnahme"]', 'Video läuft.');
+    if (/foto|bild machen|realistisch/.test(t)) return klick('[data-akt="s3Foto"]', 'Ich mache ein realistisches Foto.');
+    if (/stil/.test(t)) return klick('[data-akt="s3Stile"]', 'Hier sind Stil-Ideen.');
+    if (/plan|pläne|grundriss zeigen/.test(t)) return klick('[data-akt="s3Plaene"]', 'Hier sind die Pläne.');
+    if (/idee|vorschl|einricht|gestalt/.test(t)) return klick('[data-akt="s3Ideen"]', 'Hier sind Ideen für diesen Raum.');
+    if (/möbel/.test(t)) return klick('[data-akt="s3MoebelNeu"]', 'Möbel auswählen.');
+    if (/schnitt|von oben|draufsicht/.test(t)) return klick('[data-akt="s3Modus"][data-m="praes"]', 'Schnittansicht.');
+    if (/laufen|rundgang|reingehen/.test(t)) return klick('[data-akt="s3Modus"][data-m="laufen"]', 'Rundgang.');
+    if (/kosten|preis|was kostet/.test(t)) return klick('[data-akt="s3Kosten"]', 'Hier sind die Kosten.');
+    if (/heizlast|heizung/.test(t)) return klick('[data-akt="s3Heizlast"]', 'Hier ist die Heizlast.');
+  }
   if (/anmeld|einlogg|login|konto|registrier/.test(t)) return { route: '#/anmelden', ziel: '#google-ersatz:not([hidden]), #google-knopf-platz', sag: 'Hier meldest du dich mit deinem Google-Konto an – ohne Passwort.' };
   if (/startseite|anfang|home|hauptseite/.test(t)) return { route: '#/', sag: 'Hier ist die Startseite.' };
   if (/quittung|beleg|kassenbon|rechnung (speichern|fotograf)/.test(t)) return { route: '#/finanzen', ziel: 'label.datei-knopf', sag: 'Tippe auf den blinkenden Knopf und fotografiere die Quittung.' };
@@ -106,19 +126,23 @@ function befehlAusfuehren(text) {
 /* Zuhören */
 AKT.sprachbefehl = () => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (SP.hoert && SP.rec) { try { SP.rec.stop(); } catch (e) {} return; }
-  if (!SR) { befehlTippen(); return; }
-  try {
-    stumm();
-    const r = new SR(); r.lang = typeof sprBcp === 'function' ? sprBcp() : 'de-DE'; r.interimResults = false; r.maxAlternatives = 1;
-    SP.rec = r; SP.hoert = true; mikroZustand();
-    r.onresult = (e) => befehlAusfuehren(e.results[0][0].transcript);
-    r.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') befehlTippen(T('Mikrofon ist hier nicht erlaubt – bitte Befehl eintippen.')); else toast(T('Nicht verstanden – bitte nochmal')); };
-    r.onend = () => { SP.hoert = false; mikroZustand(); };
-    r.start(); hinweisLeiste(spr() === 'de' ? 'Ich höre zu … sag z. B. „Ich will mein Bad fliesen“' : T('Ich höre zu …') + ' ' + BEISPIELE[spr()].split('. ')[0]);
-    setTimeout(() => { if (!SP.hoert) hinweisLeiste(''); }, 9000);
-  } catch (e) { befehlTippen(); }
+  if (SP.dauer) { SP.dauer = false; try { SP.rec && SP.rec.stop(); } catch (e) {} SP.hoert = false; mikroZustand(); hinweisLeiste(''); toast(T('Zuhören beendet')); return; }
+  if (!SR) { info(T('Dieser Browser kann keine Sprache erkennen. Bitte die App in Chrome öffnen (joum-4d-build.pages.dev) – dort klappt der Sprachbefehl.')); return; }
+  SP.dauer = true; SP.fehlerZahl = 0; stumm(); sprZuhoeren();
+  hinweisLeiste(spr() === 'de' ? 'Ich höre zu – sprich einfach. Zum Beenden nochmal aufs Mikrofon tippen.' : T('Ich höre zu …') + ' ' + BEISPIELE[spr()].split('. ')[0]);
 };
+/* Gesprächsmodus: hört dauerhaft zu, führt jeden Satz aus, startet sich selbst neu – kein Tippen nötig */
+function sprZuhoeren() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SP.dauer || !SR) return;
+  if (window.speechSynthesis && speechSynthesis.speaking) { setTimeout(sprZuhoeren, 400); return; } // nicht sich selbst zuhören
+  let r; try { r = new SR(); } catch (e) { SP.dauer = false; return; }
+  r.lang = typeof sprBcp === 'function' ? sprBcp() : 'de-DE'; r.interimResults = true; r.maxAlternatives = 1; r.continuous = false;
+  SP.rec = r; SP.hoert = true; mikroZustand();
+  r.onresult = (e) => { const res = e.results[e.results.length - 1], t = res[0].transcript.trim(); if (!res.isFinal) { hinweisLeiste('„' + t + ' …“'); return; } SP.fehlerZahl = 0; hinweisLeiste('„' + t + '“'); if (/^(stopp?|stop|ende|fertig|danke|tschüss|aufhören)\b/i.test(t)) { SP.dauer = false; sprich(T('Okay, ich höre nicht mehr zu.'), true, 'de-DE'); return; } befehlAusfuehren(t); };
+  r.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { SP.dauer = false; info(T('Das Mikrofon ist gesperrt. Tippe oben in der Adresszeile auf das Schloss → Berechtigungen → Mikrofon erlauben. In der Vorschau-Ansicht von Claude ist das Mikrofon immer gesperrt – bitte die echte App joum-4d-build.pages.dev öffnen.')); } else if (e.error !== 'no-speech' && e.error !== 'aborted') SP.fehlerZahl = (SP.fehlerZahl || 0) + 1; if (SP.fehlerZahl > 4) { SP.dauer = false; toast(T('Ich verstehe gerade nichts – Mikrofon aus')); } };
+  r.onend = () => { SP.hoert = false; mikroZustand(); if (SP.dauer) setTimeout(sprZuhoeren, 250); else hinweisLeiste(''); };
+  try { r.start(); } catch (e) { setTimeout(sprZuhoeren, 600); }
+}
 function befehlTippen(grund) {
   const beisp = spr() === 'de' ? ' (z. B. „Bad fliesen“, „Quittung speichern“, „Wie geht es weiter?“)' : ' (' + BEISPIELE[spr()] + ')';
   dialog((grund ? grund + ' ' : '') + T('Was möchtest du tun?') + beisp, [[T('Abbrechen'), null], [T('Los'), () => { const i = document.getElementById('befehl-eingabe'); befehlAusfuehren(i && i.value.trim()); }, true]]);

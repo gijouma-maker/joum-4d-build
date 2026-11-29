@@ -1,0 +1,192 @@
+/* Joum 4D Build – Grundriss hochladen & automatisch erkennen (kostenlos, alles im Handy, kein Server):
+   1) PDF (pdf.js, Apache-2.0): Seite wird gezeichnet, Texte (Raumnamen, „24,5 m²“) direkt aus der PDF gelesen
+   2) Foto/Bild/Scan: Wände = dicke dunkle Linien (eigene Bildauswertung: Schwelle → Distanz → Wandmaske → Wandachsen),
+      Türen/Fenster = Lücken in den Wänden, Texte per Texterkennung (Tesseract.js, Apache-2.0, nur wenn nötig)
+   3) Maßstab aus Flächenangaben („24,5 m²“ im Raum) oder einer eingetippten Wandlänge
+   Danach: Vorschau über dem Original → „Passt“ ins 3D oder „Korrigieren“ in der Skizze (Plan liegt darunter, Nachzeichnen möglich).
+   Später optional: KI-Server (KONFIG.kiServer) für schwierige Pläne/Handskizzen – siehe Server-Checkliste (Kosten: nur Gerät/eigener Server). */
+const GR = { schritt: '', fehler: '', bild: null, w: 0, h: 0, texte: [], linien: [], oeff: [], dicke: 0, cmPx: 0, massQuelle: '', namen: [] };
+
+/* ---------- Datei laden ---------- */
+let GR_PDF = null;
+function grPdfLaden() { if (!GR_PDF) GR_PDF = import(new URL('js/vendor/pdf/pdf.min.mjs', location.href).href).then((m) => { m.GlobalWorkerOptions.workerSrc = new URL('js/vendor/pdf/pdf.worker.min.mjs', location.href).href; return m; }); return GR_PDF; }
+async function grDateiLesen(datei) {
+  const MAX = 1600, istPdf = /pdf/i.test(datei.type) || /\.pdf$/i.test(datei.name || '');
+  const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }); let texte = [];
+  if (istPdf) {
+    const pdfjs = await grPdfLaden(), doc = await pdfjs.getDocument({ data: new Uint8Array(await datei.arrayBuffer()), isEvalSupported: false }).promise, page = await doc.getPage(1);
+    const v0 = page.getViewport({ scale: 1 }), sk = MAX / Math.max(v0.width, v0.height), vp = page.getViewport({ scale: sk });
+    c.width = Math.round(vp.width); c.height = Math.round(vp.height); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: x, viewport: vp }).promise;
+    const tc = await page.getTextContent();
+    texte = tc.items.filter((it) => it.str && it.str.trim()).map((it) => { const m = pdfjs.Util.transform(vp.transform, it.transform); return { s: it.str.trim(), x: m[4] + (it.width || 0) * sk / 2, y: m[5] - Math.abs(m[3]) / 2, h: Math.abs(m[3]) }; });
+    // Zeilen wie „Wohnen“ + „24,5 m²“ getrennt? Nachbarn zusammenfassen
+  } else {
+    const bmp = await createImageBitmap(datei), sk = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
+    c.width = Math.round(bmp.width * sk); c.height = Math.round(bmp.height * sk); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0, c.width, c.height);
+  }
+  return { canvas: c, texte, pdf: istPdf };
+}
+
+/* ---------- Wände finden ---------- */
+function grWaende(canvas) {
+  const W = canvas.width, H = canvas.height, px = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data, N = W * H;
+  const g = new Uint8Array(N), hist = new Uint32Array(256);
+  for (let i = 0; i < N; i++) { const v = (px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11) | 0; g[i] = v; hist[v]++; }
+  // Otsu-Schwelle, aber nie heller als 170 (Papier/Schatten auf Fotos)
+  let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i]; let sB = 0, wB = 0, best = 0, thr = 110;
+  for (let t = 0; t < 256; t++) { wB += hist[t]; if (!wB) continue; const wF = N - wB; if (!wF) break; sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF); if (v > best) { best = v; thr = t; } }
+  thr = Math.min(thr, 170);
+  const dunkel = new Uint8Array(N); for (let i = 0; i < N; i++) dunkel[i] = g[i] <= thr ? 1 : 0;
+  // Schachbrett-Distanz zum hellen Hintergrund (= halbe Strichstärke)
+  const dist = (maske) => { const d = new Uint16Array(N), INF = 9999; for (let i = 0; i < N; i++) d[i] = maske[i] ? INF : 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (!d[i]) continue; let m = d[i]; if (x > 0) m = Math.min(m, d[i - 1] + 1); if (y > 0) { m = Math.min(m, d[i - W] + 1); if (x > 0) m = Math.min(m, d[i - W - 1] + 1); if (x < W - 1) m = Math.min(m, d[i - W + 1] + 1); } if (x === 0 || y === 0 || x === W - 1 || y === H - 1) m = Math.min(m, 1); d[i] = m; }
+    for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { const i = y * W + x; if (!d[i]) continue; let m = d[i]; if (x < W - 1) m = Math.min(m, d[i + 1] + 1); if (y < H - 1) { m = Math.min(m, d[i + W] + 1); if (x < W - 1) m = Math.min(m, d[i + W + 1] + 1); if (x > 0) m = Math.min(m, d[i + W - 1] + 1); } d[i] = m; }
+    return d; };
+  const dt = dist(dunkel);
+  // Wandstärke: typische Distanz der „dicken“ Pixel (Text und Möbel-Linien sind dünn)
+  const hd = new Uint32Array(64); for (let i = 0; i < N; i++) if (dt[i] >= 2 && dt[i] < 64) hd[dt[i]]++;
+  let ges = 0; for (let v = 2; v < 64; v++) ges += hd[v]; if (ges < 50) return { linien: [], dicke: 0, oeff: [] };
+  // Kernwert: höchster Wert, den noch ≥ 8 % der dicken Pixel erreichen
+  let kern = 2, acc = 0; for (let v = 63; v >= 2; v--) { acc += hd[v]; if (acc >= ges * 0.08) { kern = v; break; } }
+  const r = Math.max(2, Math.round(kern * 0.7)), halb = kern; // Wand = Pixel nahe an einem „Kern“ der Stärke r
+  const kernM = new Uint8Array(N); for (let i = 0; i < N; i++) kernM[i] = dt[i] >= r ? 1 : 0;
+  // Dilatation der Kerne um r (über Distanz von den Kernpixeln)
+  const inv = new Uint8Array(N); for (let i = 0; i < N; i++) inv[i] = kernM[i] ? 0 : 1; const dk = dist(inv);
+  const wand = new Uint8Array(N); for (let i = 0; i < N; i++) wand[i] = dunkel[i] && dk[i] <= r + 1 ? 1 : 0;
+  const dicke = Math.max(3, 2 * halb);
+  // Waagerechte und senkrechte Wandbänder (Läufe zeilenweise verbinden)
+  const baender = (quer) => { const A = quer ? H : W, Bm = quer ? W : H, at = (a, b) => (quer ? wand[a * W + b] : wand[b * W + a]), min = dicke * 2.2, aktiv = [], fertig = [];
+    for (let a = 0; a < A; a++) { const laeufe = []; let s = -1; for (let b = 0; b <= Bm; b++) { const v = b < Bm && at(a, b); if (v && s < 0) s = b; if (!v && s >= 0) { if (b - s >= min) laeufe.push([s, b - 1]); s = -1; } }
+      const neuAktiv = [];
+      laeufe.forEach(([s0, s1]) => { const t = aktiv.find((x) => !x.ben && Math.min(x.b1, s1) - Math.max(x.b0, s0) > Math.min(x.b1 - x.b0, s1 - s0) * 0.6); if (t) { t.ben = true; t.a1 = a; t.b0 = Math.min(t.b0, s0); t.b1 = Math.max(t.b1, s1); t.sum += (s0 + s1) / 2; t.n++; neuAktiv.push(t); } else neuAktiv.push({ a0: a, a1: a, b0: s0, b1: s1, ben: true, sum: 0, n: 0 }); });
+      aktiv.forEach((x) => { if (!x.ben) fertig.push(x); }); aktiv.length = 0; neuAktiv.forEach((x) => { x.ben = false; aktiv.push(x); }); }
+    fertig.push(...aktiv);
+    return fertig.filter((x) => x.a1 - x.a0 + 1 >= Math.max(2, dicke * 0.45) && x.a1 - x.a0 + 1 <= dicke * 2.6 && x.b1 - x.b0 >= dicke * 2.5).map((x) => quer ? { o: 'h', c: (x.a0 + x.a1) / 2, s: x.b0, e: x.b1 } : { o: 'v', c: (x.a0 + x.a1) / 2, s: x.b0, e: x.b1 }); };
+  let seg = baender(true).concat(baender(false));
+  // Gleiche Achse zusammenführen, Lücken (Türen/Fenster) überbrücken und merken
+  const tol = dicke * 0.8, brueckeMax = dicke * 14, oeff = [];
+  ['h', 'v'].forEach((o) => { const L = seg.filter((s) => s.o === o).sort((a, b) => a.c - b.c || a.s - b.s); const gruppen = [];
+    L.forEach((s) => { const gr = gruppen.find((gg) => Math.abs(gg.c - s.c) <= tol); if (gr) { gr.liste.push(s); gr.c = (gr.c * (gr.liste.length - 1) + s.c) / gr.liste.length; } else gruppen.push({ c: s.c, liste: [s] }); });
+    gruppen.forEach((gg) => { const l = gg.liste.sort((a, b) => a.s - b.s), neu = []; l.forEach((s) => { const v = neu[neu.length - 1]; if (v && s.s - v.e <= brueckeMax) { if (s.s - v.e > dicke * 1.5) oeff.push({ o, c: gg.c, s: v.e, e: s.s }); v.e = Math.max(v.e, s.e); } else neu.push({ o, c: gg.c, s: s.s, e: s.e }); }); gg.neu = neu; });
+    seg = seg.filter((s) => s.o !== o).concat(...gruppen.map((gg) => gg.neu)); });
+  // Enden an querlaufende Wände anschließen (L- und T-Stöße exakt auf der Achse)
+  const fang = dicke * 1.6;
+  seg.forEach((s) => { const quer = seg.filter((q) => q.o !== s.o);
+    ['s', 'e'].forEach((ende) => { const p = s[ende]; let best = null; quer.forEach((q) => { if (s.c < q.s - fang || s.c > q.e + fang) return; const d = Math.abs(q.c - p); if (d <= fang + dicke * 0.6 && (!best || d < best.d)) best = { d, c: q.c }; }); if (best) s[ende] = best.c; }); });
+  // Querwand-Enden ggf. auf diese Achse verlängern (damit T-Stöße wirklich berühren)
+  seg.forEach((s) => { const quer = seg.filter((q) => q.o !== s.o); quer.forEach((q) => { if (q.c >= s.s - 0.5 && q.c <= s.e + 0.5) { ['s', 'e'].forEach((ende) => { if (Math.abs(q[ende] - s.c) <= fang) q[ende] = s.c; }); } }); });
+  seg = seg.filter((s) => s.e - s.s >= dicke * 2);
+  const linien = seg.map((s) => (s.o === 'h' ? [s.s, s.c, s.e, s.c] : [s.c, s.s, s.c, s.e]));
+  return { linien, dicke, oeff: oeff.map((o) => ({ x: o.o === 'h' ? (o.s + o.e) / 2 : o.c, y: o.o === 'h' ? o.c : (o.s + o.e) / 2, b: o.e - o.s, o: o.o })) };
+}
+
+/* ---------- Texterkennung (nur für Bilder ohne PDF-Text) ---------- */
+let GR_OCR = null;
+function grOcrLaden() { if (!GR_OCR) GR_OCR = new Promise((ok, f) => { if (window.Tesseract) return ok(window.Tesseract); const s = document.createElement('script'); s.src = 'js/vendor/ocr/tesseract.min.js'; s.onload = () => ok(window.Tesseract); s.onerror = f; document.head.appendChild(s); }); return GR_OCR; }
+async function grTexteErkennen(canvas, fort) {
+  const T = await grOcrLaden(); const basis = new URL('js/vendor/ocr/', location.href).href;
+  const w = await T.createWorker('deu', 1, { workerPath: basis + 'worker.min.js', corePath: basis, langPath: basis, gzip: true, workerBlobURL: false, logger: (m) => { if (fort && m.progress != null) fort(m.status, m.progress); } });
+  try { const r = await w.recognize(canvas, {}, { blocks: true }); const worte = []; (r.data.blocks || []).forEach((b) => (b.paragraphs || []).forEach((p) => (p.lines || []).forEach((l) => { const t = (l.text || '').trim(); if (t && l.confidence > 45) worte.push({ s: t, x: (l.bbox.x0 + l.bbox.x1) / 2, y: (l.bbox.y0 + l.bbox.y1) / 2, h: l.bbox.y1 - l.bbox.y0 }); })));
+    return worte; } finally { try { await w.terminate(); } catch (e) {} }
+}
+
+/* ---------- Texte auswerten: Raumnamen und Flächen ---------- */
+const GR_NAMEN = [[/wohn|living|séjour|sejour/i, 'Wohnzimmer'], [/ess(en|zimmer)?\b|dining/i, 'Esszimmer'], [/küche|kueche|kochen|kitchen|cuisine/i, 'Küche'], [/schlaf|eltern|bedroom|chambre/i, 'Schlafzimmer'], [/kind|kinder/i, 'Kinderzimmer'], [/gäste|gast/i, 'Gästezimmer'], [/arbeit|büro|buero|office/i, 'Arbeitszimmer'],
+  [/^wc$|gäste-?wc|toilette/i, 'Gäste-WC'], [/bad|dusche|bath|salle de bain/i, 'Bad'], [/flur|diele|gang|eingang|entrée|circulation/i, 'Flur'], [/abstell|ab\.|speis|cellier/i, 'Abstellraum'], [/hwr|hauswirt|wasch|technik/i, 'Hauswirtschaft'], [/ankleide|garderobe/i, 'Ankleide'], [/garage/i, 'Garage'], [/terrasse|balkon|loggia/i, 'Terrasse']];
+function grTexteAuswerten(texte) {
+  const flaechen = [], namen = [];
+  texte.forEach((t) => { const m = t.s.replace(/\s+/g, ' ').match(/(\d{1,3}(?:[.,]\d{1,2})?)\s*(m\s?[²2?³]|qm)/i); if (m) flaechen.push({ x: t.x, y: t.y, m2: parseFloat(m[1].replace(',', '.')) });
+    const n = GR_NAMEN.find(([re]) => re.test(t.s)); if (n && t.s.length < 30) namen.push({ x: t.x, y: t.y, n: n[1], roh: t.s }); });
+  return { flaechen, namen };
+}
+
+/* ---------- Gesamt-Ablauf ---------- */
+async function grErkennen(datei, fort) {
+  fort = fort || (() => {});
+  fort('Datei wird gelesen …', 0.05); const { canvas, texte, pdf } = await grDateiLesen(datei);
+  fort('Wände werden gesucht …', 0.3); await new Promise((r) => setTimeout(r, 30));
+  const wa = grWaende(canvas);
+  let tx = texte; if (!tx.length && wa.linien.length) { fort('Texte werden gelesen …', 0.5); try { tx = await grTexteErkennen(canvas, (s, p) => fort('Texte werden gelesen …', 0.5 + p * 0.35)); } catch (e) { tx = []; } }
+  fort('Räume werden erkannt …', 0.9);
+  const { flaechen, namen } = grTexteAuswerten(tx), raeume = skSchleifen(wa.linien);
+  // Maßstab aus Flächenangaben
+  const ks = []; raeume.forEach((poly) => { const f = flaechen.find((q) => grInnen(poly, q.x, q.y)); if (f && f.m2 > 1) ks.push(Math.sqrt(f.m2 * 10000 / skFlaeche(poly))); }); ks.sort((a, b) => a - b);
+  const cmPx = ks.length ? ks[Math.floor(ks.length / 2)] : 0;
+  const raumNamen = raeume.map((poly) => { const n = namen.find((q) => grInnen(poly, q.x, q.y)); return n ? n.n : null; });
+  Object.assign(GR, { bild: canvas, w: canvas.width, h: canvas.height, texte: tx, linien: wa.linien, oeff: wa.oeff, dicke: wa.dicke, cmPx, massQuelle: ks.length ? ks.length + ' Flächenangabe' + (ks.length > 1 ? 'n' : '') : '', raeume, raumNamen, pdf });
+  fort('Fertig', 1); return GR;
+}
+function grInnen(poly, x, y) { let r = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) r = !r; } return r; }
+
+/* ---------- Übernahme in Projekt (Skizzen-Koordinaten 900 × 900) ---------- */
+function grUebernehmen(p, mitLinien) {
+  const s = 820 / Math.max(GR.w, GR.h), ox = (900 - GR.w * s) / 2, oy = (900 - GR.h * s) / 2, T = (x, y) => [Math.round((ox + x * s) * 10) / 10, Math.round((oy + y * s) * 10) / 10];
+  const cmJeSkizzePx = GR.cmPx ? GR.cmPx / s : 0;
+  const linien = mitLinien ? GR.linien.map((l) => { const a = T(l[0], l[1]), b = T(l[2], l[3]); return [a[0], a[1], b[0], b[1], 0]; }) : [];
+  if (cmJeSkizzePx && linien.length) { const lang = linien.reduce((m, l, i) => (Math.hypot(l[2] - l[0], l[3] - l[1]) > Math.hypot(linien[m][2] - linien[m][0], linien[m][3] - linien[m][1]) ? i : m), 0); const l = linien[lang]; l[4] = Math.round(Math.hypot(l[2] - l[0], l[3] - l[1]) * cmJeSkizzePx); }
+  // Hintergrund (verkleinert) für Nachzeichnen
+  const hc = document.createElement('canvas'), hs = Math.min(1, 1000 / Math.max(GR.w, GR.h)); hc.width = Math.round(GR.w * hs); hc.height = Math.round(GR.h * hs); hc.getContext('2d').drawImage(GR.bild, 0, 0, hc.width, hc.height);
+  p.skizzeHinter = { url: hc.toDataURL('image/jpeg', 0.6), x: ox, y: oy, w: GR.w * s, h: GR.h * s };
+  p.skizzeLinien = linien;
+  p.skizzeOeff = mitLinien ? GR.oeff.map((o) => { const a = T(o.x, o.y); return { x: a[0], y: a[1], b: o.b * s, o: o.o }; }) : [];
+  p.skizzeNamen = mitLinien ? GR.raeume.map((poly, i) => ({ mitte: T(...skMitte(poly)), n: GR.raumNamen[i] })).filter((x) => x.n) : [];
+  delete p.sk3d; SK.pid = null;
+}
+
+/* ---------- Seite „Grundriss hochladen“ ---------- */
+GR.pid = null; GR.massM = '';
+route('grundriss', () => {
+  const vorschau = GR.bild && GR.linien;
+  return kopf('Grundriss hochladen', 'PDF, Foto, Screenshot oder Scan', '#/neu') + `<div class="inhalt gr">
+    ${!vorschau ? `<div class="gr-ablage">${sym('dokument', 'gr-gross-sym')}<b>Grundriss auswählen</b><span>PDF vom Architekten, Foto vom Plan, Screenshot oder Scan – die App erkennt Wände, Räume, Türen und Fenster.</span>
+      ${dateiKnopf('Datei oder Foto wählen', 'grDatei', {}, { accept: 'image/*,application/pdf,.pdf', klasse: 'gr-knopf' })}
+      <div id="gr-fort" class="gr-fort" hidden><i></i><span></span></div></div>
+      <div class="karte klein"><b>So klappt es am besten</b><p>• Architekten-PDF: am genauesten, Raumnamen und m² werden direkt gelesen.</p><p>• Foto: Plan flach hinlegen, von oben, gerade, ohne Schatten.</p><p>• Handskizze: dicke Striche für Wände. Wenn die Erkennung nicht passt, kannst du in der Skizze nachzeichnen – der Plan liegt darunter.</p></div>
+      ${typeof KONFIG !== 'undefined' && KONFIG.kiServer ? '' : '<p class="klein grau">Die Erkennung läuft komplett auf deinem Handy – kostenlos, ohne Upload.</p>'}`
+    : grVorschauHtml()}
+  </div>`;
+});
+function grVorschauHtml() {
+  const n = (GR.raeume || []).length, ohneMass = !GR.cmPx;
+  return `<div class="gr-ergebnis"><canvas id="gr-bild" class="gr-bild"></canvas></div>
+    <div class="karte"><b>${n ? n + (n === 1 ? ' Raum' : ' Räume') + ' erkannt' : 'Keine geschlossenen Räume erkannt'}</b> <span class="klein grau">· ${GR.linien.length} Wände · ${GR.oeff.length} Türen/Fenster${GR.pdf ? ' · aus PDF' : ''}</span>
+      ${GR.raumNamen && GR.raumNamen.some(Boolean) ? `<p class="klein">${GR.raumNamen.filter(Boolean).map(esc).join(', ')}</p>` : ''}
+      ${ohneMass ? `<p class="klein">Maßstab fehlt: Wie lang ist die <b style="color:#f28c28">orange markierte Wand</b>?</p><div class="zeile"><label class="feld" style="flex:1">Länge in Metern<input inputmode="decimal" placeholder="z. B. 4,20" value="${esc(GR.massM)}" data-ein="grMass" data-sofort="1"></label></div>` : `<p class="klein grau">Maßstab aus ${esc(GR.massQuelle)}.</p>`}
+      ${n ? '' : '<p class="klein">Tipp: „Im Plan korrigieren“ – fehlende Wände ziehen, dann schließen sich die Räume.</p>'}
+    </div>
+    <div class="gr-knoepfe"><button class="btn voll" data-akt="grFertig" data-w="3d" ${n ? '' : 'disabled'}>Passt – weiter ins 3D</button>
+      <button class="btn hell voll" data-akt="grFertig" data-w="korr">Im Plan korrigieren</button>
+      <button class="btn hell voll" data-akt="grFertig" data-w="nach">Selbst nachzeichnen (Plan liegt darunter)</button>
+      ${typeof KONFIG !== 'undefined' && KONFIG.kiServer ? '<button class="btn hell voll" data-akt="grServer">Mit KI-Server erkennen</button>' : ''}
+      <button class="btn hell voll" data-akt="grNeu">Andere Datei</button></div>`;
+}
+function grLaengste() { return GR.linien.reduce((m, l, i) => (Math.hypot(l[2] - l[0], l[3] - l[1]) > Math.hypot(GR.linien[m][2] - GR.linien[m][0], GR.linien[m][3] - GR.linien[m][1]) ? i : m), 0); }
+function grMalen() {
+  const c = document.getElementById('gr-bild'); if (!c || !GR.bild) return; c.width = GR.w; c.height = GR.h; const x = c.getContext('2d');
+  x.drawImage(GR.bild, 0, 0); x.fillStyle = 'rgba(255,255,255,.55)'; x.fillRect(0, 0, GR.w, GR.h);
+  const fl = ['rgba(47,111,208,.16)', 'rgba(31,157,85,.16)', 'rgba(242,140,40,.16)', 'rgba(160,80,200,.16)', 'rgba(200,60,80,.16)'];
+  (GR.raeume || []).forEach((poly, i) => { x.fillStyle = fl[i % fl.length]; x.beginPath(); poly.forEach(([a, b], k) => (k ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); x.fill(); const [mx, my] = skMitte(poly), nm = GR.raumNamen[i]; x.fillStyle = '#123'; x.font = `bold ${Math.max(12, GR.dicke * 2)}px system-ui,sans-serif`; x.textAlign = 'center'; x.fillText(nm || 'Raum ' + (i + 1), mx, my); if (GR.cmPx) { x.font = `${Math.max(10, GR.dicke * 1.6)}px system-ui,sans-serif`; x.fillText(zahl(Math.round(skFlaeche(poly) * GR.cmPx * GR.cmPx / 1000) / 10) + ' m²', mx, my + Math.max(14, GR.dicke * 2.2)); } });
+  const lg = GR.cmPx ? -1 : grLaengste();
+  GR.linien.forEach((l, i) => { x.strokeStyle = i === lg ? '#f28c28' : '#d23b2a'; x.lineWidth = Math.max(3, GR.dicke * (i === lg ? 0.9 : 0.55)); x.lineCap = 'round'; x.beginPath(); x.moveTo(l[0], l[1]); x.lineTo(l[2], l[3]); x.stroke(); });
+  GR.oeff.forEach((o) => { x.strokeStyle = '#1f9d55'; x.lineWidth = Math.max(2, GR.dicke * 0.4); x.beginPath(); if (o.o === 'h') { x.moveTo(o.x - o.b / 2, o.y); x.lineTo(o.x + o.b / 2, o.y); } else { x.moveTo(o.x, o.y - o.b / 2); x.lineTo(o.x, o.y + o.b / 2); } x.stroke(); });
+}
+const GR_RENDER_ALT = render;
+render = function () { const r = GR_RENDER_ALT.apply(this, arguments); if (document.getElementById('gr-bild')) grMalen(); return r; };
+EIN.grDatei = async (v, dd, el) => {
+  const f = el && el.files && el.files[0]; if (!f) return;
+  const box = document.getElementById('gr-fort'), zeig = (t, p) => { if (!box) return; box.hidden = false; box.querySelector('span').textContent = t; box.querySelector('i').style.width = Math.round(p * 100) + '%'; };
+  try { await grErkennen(f, zeig); GR.massM = ''; render(); }
+  catch (e) { console.warn(e); zeig('Konnte die Datei nicht lesen', 0); info('Die Datei konnte nicht gelesen werden (' + (e && e.message ? e.message : 'unbekannt') + '). Bitte ein Bild (JPG/PNG) oder eine PDF wählen.'); }
+};
+EIN.grMass = (v) => { GR.massM = v; const m = parseZahl(v); if (m > 0.3 && GR.linien.length) { const l = GR.linien[grLaengste()]; GR.cmPx = m * 100 / Math.hypot(l[2] - l[0], l[3] - l[1]); GR.massQuelle = 'deiner Wandlänge (' + zahl(m) + ' m)'; } };
+AKT.grNeu = () => { GR.bild = null; GR.linien = []; render(); };
+AKT.grFertig = (dd) => {
+  if (dd.w === '3d' && !GR.cmPx) { toast('Bitte zuerst die Länge der orangen Wand eingeben'); const i = document.querySelector('[data-ein="grMass"]'); if (i) i.focus(); return; }
+  const p = projektAnlegen('wohnzimmer', null, { name: 'Mein Grundriss' }); grUebernehmen(p, dd.w !== 'nach'); speichern('Grundriss übernommen');
+  if (dd.w === '3d') { S3.modus = 'laufen'; S3.ideen = true; try { if (typeof nuAllesEinrichten === 'function') nuAllesEinrichten(p); } catch (e) {} speichern(); geh('#/skizze3d/' + p.id); }
+  else { toast(dd.w === 'nach' ? 'Plan liegt unter der Skizze – Wände nachziehen' : 'Prüfen: falsche Wand mit „Wand löschen“ antippen, fehlende ziehen'); geh('#/skizze/' + p.id); }
+  GR.bild = null; GR.linien = [];
+};
+/* Vorbereitet für später: eigener Server (Open-Source-Modell, keine Kosten pro Aufruf) */
+AKT.grServer = async () => { if (!KONFIG.kiServer || !GR.bild) return; try { const blob = await new Promise((r) => GR.bild.toBlob(r, 'image/jpeg', 0.85)); const res = await fetch(KONFIG.kiServer.replace(/\/$/, '') + '/grundriss', { method: 'POST', body: blob, headers: { 'Content-Type': 'image/jpeg' } }); const j = await res.json(); if (j && Array.isArray(j.linien)) { GR.linien = j.linien; GR.oeff = j.oeff || []; GR.raeume = skSchleifen(GR.linien); GR.raumNamen = GR.raeume.map(() => null); if (j.cmPx) { GR.cmPx = j.cmPx; GR.massQuelle = 'dem KI-Server'; } render(); } } catch (e) { info('Der KI-Server ist gerade nicht erreichbar – die Erkennung im Handy bleibt.'); } };
