@@ -523,13 +523,13 @@
     const buehne = document.getElementById('film-buehne');
     const W = Math.min(360, Math.floor(window.innerWidth * 0.9)), H = Math.min(Math.floor(W * 16 / 9), Math.floor(window.innerHeight * 0.66));
     const W2 = Math.floor(H * 9 / 16);
-    const pr = Math.min(2, window.devicePixelRatio || 1);
+    const pr = Math.min(1.5, window.devicePixelRatio || 1);
     const renderer = new T.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(pr); renderer.setSize(W2, H); renderer.outputEncoding = T.sRGBEncoding;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.setClearColor(0x0a0a0a);
     const ausgabe = document.createElement('canvas'); ausgabe.width = W2 * pr; ausgabe.height = H * pr; ausgabe.style.width = W2 + 'px'; ausgabe.style.height = H + 'px';
     const ctx = ausgabe.getContext('2d');
-    buehne.appendChild(ausgabe);
+    const huelle = document.createElement('div'); huelle.style.cssText = 'position:relative;margin:0 auto;width:' + W2 + 'px;height:' + H + 'px'; renderer.domElement.style.cssText = 'display:block;width:' + W2 + 'px;height:' + H + 'px;border-radius:inherit'; ausgabe.style.position = 'absolute'; ausgabe.style.left = '0'; ausgabe.style.top = '0'; ausgabe.style.pointerEvents = 'none'; huelle.append(renderer.domElement, ausgabe); buehne.appendChild(huelle); // 3D direkt zeigen, Texte als durchsichtige Ebene darüber (keine Kopie pro Bild)
     const sc = new T.Scene();
     const camera = new T.PerspectiveCamera(50, W2 / H, 0.05, 100);
     const hemi = new T.HemisphereLight(0xffffff, 0x333333, 0.35); sc.add(hemi);
@@ -587,7 +587,7 @@
       const a = 0.6 + t * 0.22, rad = gr * (2.15 - 0.25 * leicht((t - tLicht) / 4)), hoch = gr * 1.15 + 0.9 - 0.3 * leicht((t - tLicht) / 4);
       camera.position.set(Math.sin(a) * rad, hoch, Math.cos(a) * rad); camera.lookAt(0, 0.7, 0);
       renderer.render(sc, camera);
-      ctx.drawImage(renderer.domElement, 0, 0, ausgabe.width, ausgabe.height);
+      if (rec && rec.state === 'recording') ctx.drawImage(renderer.domElement, 0, 0, ausgabe.width, ausgabe.height); else ctx.clearRect(0, 0, ausgabe.width, ausgabe.height); // Kopie nur beim Video-Speichern
       // Texte
       let cap = 'Vorher: Rohbau', farbe = '#ffd27a';
       if (t >= tWand) cap = 'Wände streichen'; if (t >= tBoden) cap = nass ? 'Fliesen legen' : 'Boden verlegen';
@@ -631,7 +631,7 @@
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.setClearColor(0x15130f);
     const sc = new T.Scene(), B = p.breite / 100, D = p.tiefe / 100, gr = Math.max(B, D);
     sc.add(p._deko ? new T.HemisphereLight(0xfff2e0, 0x6a5240, 0.85) : new T.HemisphereLight(0xffffff, 0x3a3a3a, 0.8));
-    const so = new T.DirectionalLight(0xfff4e0, 0.9); so.position.set(3, 7, 4); so.castShadow = true; so.shadow.mapSize.set(2048, 2048);
+    const so = new T.DirectionalLight(0xfff4e0, 0.9); so.position.set(3, 7, 4); so.castShadow = true; so.shadow.mapSize.set(1024, 1024);
     Object.assign(so.shadow.camera, { left: -gr, right: gr, top: gr, bottom: -gr }); sc.add(so);
     const lampe = new T.PointLight(0xffe2b8, p._deko ? 0.65 : 0.45, 12); lampe.position.set(0, 2.3, 0); sc.add(lampe);
     const nass = ['bad', 'gaestewc', 'kueche', 'waschraum', 'keller', 'heizungsraum', 'garage'].includes(p.raum);
@@ -669,12 +669,12 @@
     m.classList.add('an');
     const buehne = document.getElementById('film-buehne');
     const H = Math.min(Math.floor(window.innerHeight * 0.58), 640), W2 = Math.floor(H * 9 / 16);
-    const pr = Math.min(2, window.devicePixelRatio || 1);
+    const pr = Math.min(1.5, window.devicePixelRatio || 1);
     const renderer = new T.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(pr); renderer.setSize(W2, H); renderer.outputEncoding = T.sRGBEncoding;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.setClearColor(0x0a0a0a);
     const aus = document.createElement('canvas'); aus.width = W2 * pr; aus.height = H * pr; aus.style.width = W2 + 'px'; aus.style.height = H + 'px';
-    const ctx = aus.getContext('2d'); buehne.appendChild(aus);
+    const ctx = aus.getContext('2d'); const huelle = document.createElement('div'); huelle.style.cssText = 'position:relative;margin:0 auto;width:' + W2 + 'px;height:' + H + 'px'; renderer.domElement.style.cssText = 'display:block;width:' + W2 + 'px;height:' + H + 'px;border-radius:inherit'; aus.style.position = 'absolute'; aus.style.left = '0'; aus.style.top = '0'; aus.style.pointerEvents = 'none'; huelle.append(renderer.domElement, aus); buehne.appendChild(huelle); // 3D direkt zeigen, Texte als durchsichtige Ebene darüber (keine Kopie pro Bild)
     const sc = new T.Scene(), cam = new T.PerspectiveCamera(50, W2 / H, 0.05, 100);
     const hemi = new T.HemisphereLight(0xffffff, 0x333333, 0.55); sc.add(hemi);
     const B = p.breite / 100, D = p.tiefe / 100, HW = 2.5, gr = Math.max(B, D), P = 2 * (B + D);
@@ -920,7 +920,7 @@
       stopfen.visible = stopfen.visible && camPos.x > -B / 2 - 0.05;
       trocken.forEach((x) => { const q = x.me.position; if (x.me.visible && ((camPos.x > B / 2 && q.x > B / 2 - 0.3) || (camPos.x < -B / 2 && q.x < -B / 2 + 0.3) || (camPos.z > D / 2 && q.z > D / 2 - 0.3) || (camPos.z < -D / 2 && q.z < -D / 2 + 0.3))) x.me.visible = false; });
       renderer.render(sc, cam);
-      ctx.drawImage(renderer.domElement, 0, 0, aus.width, aus.height);
+      if (rec && rec.state === 'recording') ctx.drawImage(renderer.domElement, 0, 0, aus.width, aus.height); else ctx.clearRect(0, 0, aus.width, aus.height); // Kopie nur beim Video-Speichern
       schrift((ai + 1) + '/' + PH.length + ' · ' + akt.n, 26, 12, '#ffd27a', true);
       let txt = akt.txt; if (akt.id === 'montage') { const o = objekte.filter((o, i) => t - pm.a - i * 0.55 > 0).pop(); if (o) txt = 'Einbauen: ' + o.n; }
       schrift(txt, H - 34, 13.5, akt.id === 'fertig' ? '#9fd69f' : '#fff', true);
@@ -992,11 +992,11 @@
       <div class="zeile"><button class="btn" id="film-pause">Pause</button><button class="btn" id="film-neu">Von vorn</button><button class="btn hell" id="film-rec">Als Video</button></div>
       <div class="bau-phasen" id="bau-phasen"></div><div class="klein" id="film-info">${esc(opt.info || 'Kapitel antippen springt dorthin.')}</div></div>`;
     m.classList.add('an');
-    const H = Math.min(Math.floor(window.innerHeight * 0.58), 640), W2 = Math.floor(H * 9 / 16), pr = Math.min(2, window.devicePixelRatio || 1);
+    const H = Math.min(Math.floor(window.innerHeight * 0.58), 640), W2 = Math.floor(H * 9 / 16), pr = Math.min(1.5, window.devicePixelRatio || 1);
     const renderer = new T.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(pr); renderer.setSize(W2, H); renderer.outputEncoding = T.sRGBEncoding;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.setClearColor(0x0a0a0a);
     const aus = document.createElement('canvas'); aus.width = W2 * pr; aus.height = H * pr; aus.style.width = W2 + 'px'; aus.style.height = H + 'px';
-    const ctx = aus.getContext('2d'); document.getElementById('film-buehne').appendChild(aus);
+    const ctx = aus.getContext('2d'); const huelle = document.createElement('div'); huelle.style.cssText = 'position:relative;margin:0 auto;width:' + W2 + 'px;height:' + H + 'px'; renderer.domElement.style.cssText = 'display:block;width:' + W2 + 'px;height:' + H + 'px;border-radius:inherit'; aus.style.position = 'absolute'; aus.style.left = '0'; aus.style.top = '0'; aus.style.pointerEvents = 'none'; huelle.append(renderer.domElement, aus); document.getElementById('film-buehne').appendChild(huelle); // 3D direkt zeigen, Texte als durchsichtige Ebene darüber (keine Kopie pro Bild)
     const sc = new T.Scene(), cam = new T.PerspectiveCamera(48, W2 / H, 0.05, 900);
     const look = filmLook(renderer, sc, opt.aussen);
     const f = { renderer, sc, cam, look, H, W2, pr, PH: [], update: null, camPos: new T.Vector3(10, 10, 10), camZiel: new T.Vector3(0, 0, 0) };
@@ -1026,7 +1026,7 @@
       const [p0, z0, p1] = akt.kam; const ziel = p1 ? p0.clone().lerp(p1, leicht(kt)) : p0;
       f.camPos.lerp(ziel, 0.045); f.camZiel.lerp(z0, 0.06); cam.position.copy(f.camPos); cam.lookAt(f.camZiel);
       if (f.update) f.update(t, akt, kt);
-      renderer.render(sc, cam); ctx.drawImage(renderer.domElement, 0, 0, aus.width, aus.height);
+      renderer.render(sc, cam); if (rec && rec.state === 'recording') ctx.drawImage(renderer.domElement, 0, 0, aus.width, aus.height); else ctx.clearRect(0, 0, aus.width, aus.height);
       schrift((ai + 1) + '/' + f.PH.length + ' · ' + akt.n, 26, 12, '#ffd27a', true);
       schrift(typeof akt.txt === 'function' ? akt.txt(t, kt) : akt.txt, H - 34, 13.5, ai === f.PH.length - 1 ? '#9fd69f' : '#fff', true);
       ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(14 * pr, 46 * pr, aus.width - 28 * pr, 3 * pr);
@@ -1056,7 +1056,7 @@
     const f = filmRahmen('Garten 4D – ' + v.name, { aussen: true, info: 'Bauablauf und Wachstum über 5 Jahre. Kapitel antippen springt dorthin.' });
     const sc = f.sc, gr = Math.max(L, Tt);
     sc.add(new T.HemisphereLight(0xdfefff, 0x4a3a2a, 0.55));
-    const so = new T.DirectionalLight(0xfff1dd, 1.1); so.position.set(L * 0.3 - 8, 14, -6); so.castShadow = true; so.shadow.mapSize.set(2048, 2048);
+    const so = new T.DirectionalLight(0xfff1dd, 1.1); so.position.set(L * 0.3 - 8, 14, -6); so.castShadow = true; so.shadow.mapSize.set(1024, 1024);
     Object.assign(so.shadow.camera, { left: -gr, right: gr, top: gr, bottom: -gr, far: 80 }); so.target.position.set(0, 0, 0); sc.add(so, so.target);
     const ox = -L / 2, oz = -Tt / 2; // Garten zentriert; Haus bei z < oz
     const P = (x, y) => new T.Vector3(ox + x, 0, oz + y);
@@ -1219,6 +1219,8 @@
       const ka = f.k('abend', t); so.intensity = 1.1 - 0.9 * leicht(ka); f.renderer.toneMappingExposure = 0.85 - 0.45 * leicht(ka); sc.environmentIntensity = 0.45 * (1 - 0.88 * leicht(ka)); if (f.look && f.look.sky) f.look.sky.visible = ka < 0.6; f.renderer.setClearColor(ka > 0.6 ? 0x0b1020 : 0x0a0a0a);
       schichten.licht.forEach((l) => { if (l.isLight) l.intensity = 1.6 * leicht(ka); else { l.material.emissiveIntensity = 2 * leicht(ka); if (l.isMesh && l.geometry.type === 'ConeGeometry') l.visible = ka > 0.05; } });
     };
+    // kleine Pflanzen/Blüten werfen keinen eigenen Schatten (hunderte Schattenberechnungen pro Bild gespart)
+    sc.traverse((o) => { if (o.isMesh && o.geometry && ['SphereGeometry', 'ConeGeometry', 'DodecahedronGeometry'].includes(o.geometry.type) && o.parent === sc) o.castShadow = false; });
     f.start();
   };
 

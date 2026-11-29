@@ -1,5 +1,5 @@
 /* Joum 4D Build – Service Worker: App läuft auch offline */
-const CACHE = 'j4d-v67';
+const CACHE = 'j4d-v68';
 const DATEIEN = ['./', './index.html', './css/app.css', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './js/app.min.js',
   './js/vendor/three-r187.min.js', './js/drei.js'];
 
