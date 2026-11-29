@@ -11,17 +11,21 @@ function skHuelle(P) {
   P.slice().reverse().forEach((p) => { while (o.length >= 2 && kr(o[o.length - 2], o[o.length - 1], p) <= 0) o.pop(); o.push(p); });
   return u.slice(0, -1).concat(o.slice(0, -1));
 }
+/* Räume = Flächen des Linien-Netzes (auch mit Zwischenwänden, T-Stößen, Kreuzungen); offene Enden werden ignoriert */
 function skSchleifen(L) {
-  const key = (x, y) => Math.round(x) + ',' + Math.round(y), nb = {}, pts = {};
-  L.forEach((l) => { const a = key(l[0], l[1]), b = key(l[2], l[3]); if (a === b) return; pts[a] = [l[0], l[1]]; pts[b] = [l[2], l[3]]; (nb[a] = nb[a] || new Set()).add(b); (nb[b] = nb[b] || new Set()).add(a); });
-  let ch = true; while (ch) { ch = false; for (const k in nb) if (nb[k].size < 2) { nb[k].forEach((o) => nb[o] && nb[o].delete(k)); delete nb[k]; ch = true; } }
-  const seen = new Set(), out = [];
-  for (const k in nb) {
-    if (seen.has(k)) continue; const comp = [], st = [k]; seen.add(k);
-    while (st.length) { const c = st.pop(); comp.push(c); nb[c].forEach((o) => { if (!seen.has(o)) { seen.add(o); st.push(o); } }); }
-    if (comp.every((c) => nb[c].size === 2)) { const poly = []; let prev = null, cur = comp[0]; do { poly.push(pts[cur]); const nx = [...nb[cur]].find((o) => o !== prev); prev = cur; cur = nx; } while (cur && cur !== comp[0] && poly.length <= comp.length); if (poly.length >= 3) out.push(poly); }
-    else out.push(skHuelle(comp.map((c) => pts[c])));
-  }
+  const T = 3, segs = L.map((l) => [[l[0], l[1]], [l[2], l[3]]]).filter(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]) > 2);
+  const pts = []; segs.forEach(([a, b]) => { pts.push(a, b); });
+  /* echte Kreuzungen */
+  for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++) { const [[x1, y1], [x2, y2]] = segs[i], [[x3, y3], [x4, y4]] = segs[j], d = (x2 - x1) * (y4 - y3) - (y2 - y1) * (x4 - x3); if (Math.abs(d) < 1e-9) continue; const t = ((x3 - x1) * (y4 - y3) - (y3 - y1) * (x4 - x3)) / d, u = ((x3 - x1) * (y2 - y1) - (y3 - y1) * (x2 - x1)) / d; if (t > 0.001 && t < 0.999 && u > 0.001 && u < 0.999) pts.push([x1 + t * (x2 - x1), y1 + t * (y2 - y1)]); }
+  const key = (p) => Math.round(p[0]) + ',' + Math.round(p[1]), K = {}, nb = {};
+  const knoten = (p) => { for (const k in K) if (Math.hypot(K[k][0] - p[0], K[k][1] - p[1]) <= T) return k; const k = key(p); K[k] = p; nb[k] = new Set(); return k; };
+  segs.forEach(([a, b]) => { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy; const auf = pts.map((p) => { const t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, qx = a[0] + t * dx, qy = a[1] + t * dy; return Math.hypot(qx - p[0], qy - p[1]) <= T && t >= -0.001 && t <= 1.001 ? [t, p] : null; }).filter(Boolean).sort((x, y) => x[0] - y[0]);
+    let prev = null; auf.forEach(([, p]) => { const k = knoten(p); if (prev && prev !== k) { nb[prev].add(k); nb[k].add(prev); } prev = k; }); });
+  let ch = true; while (ch) { ch = false; for (const k in nb) if (nb[k].size === 1) { nb[k].forEach((o) => nb[o].delete(k)); nb[k].clear(); ch = true; } }
+  const ord = {}; for (const k in nb) ord[k] = [...nb[k]].sort((a, b) => Math.atan2(K[a][1] - K[k][1], K[a][0] - K[k][0]) - Math.atan2(K[b][1] - K[k][1], K[b][0] - K[k][0]));
+  const besucht = new Set(), out = [];
+  for (const u in ord) for (const v of ord[u]) { if (besucht.has(u + '>' + v)) continue; const f = []; let a = u, b = v, n = 0; while (!besucht.has(a + '>' + b) && n++ < 500) { besucht.add(a + '>' + b); f.push(K[a]); const o = ord[b], i = o.indexOf(a); const c = o[(i - 1 + o.length) % o.length]; a = b; b = c; }
+    let s = 0; f.forEach((p, i) => { const q = f[(i + 1) % f.length]; s += p[0] * q[1] - q[0] * p[1]; }); if (f.length >= 3 && s > 0 && Math.abs(s) / 2 > 400) out.push(f); }
   return out;
 }
 function skFlaeche(poly) { let a = 0; poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length]; a += p[0] * q[1] - q[0] * p[1]; }); return Math.abs(a / 2); }
@@ -162,7 +166,7 @@ const S3OEFF = {
 };
 
 /* ---------- Daten am Projekt ---------- */
-const S3 = { modus: 'oben', sel: null, platz: null, blatt: null, abend: false, kat: null, mkat: null, suche: '', pos: null };
+const S3 = { modus: 'praes', raum: null, liste: false, ft: false, sel: null, platz: null, blatt: null, abend: false, kat: null, mkat: null, suche: '', pos: null };
 function s3Daten(p) {
   const d = p.sk3d = p.sk3d || {};
   const neu = (p.skizzeLinien || []).map((l) => l.slice());
@@ -185,17 +189,30 @@ function s3Geo(d) {
   const k = d.cmPx / 100, L = d.linien;
   let x1 = 1e9, z1 = 1e9, x2 = -1e9, z2 = -1e9; L.forEach((l) => { x1 = Math.min(x1, l[0], l[2]); x2 = Math.max(x2, l[0], l[2]); z1 = Math.min(z1, l[1], l[3]); z2 = Math.max(z2, l[1], l[3]); });
   const cx = (x1 + x2) / 2, cz = (z1 + z2) / 2, P = (x, z) => [(x - cx) * k, (z - cz) * k];
-  const schl = skSchleifen(L).map((poly) => poly.map(([x, z]) => P(x, z)));
+  const roh = skSchleifen(L), schl = roh.map((poly) => poly.map(([x, z]) => P(x, z)));
   const mitteAlle = schl.length ? skMitte([].concat(...schl)) : [0, 0];
-  const waende = L.map((l, i) => { const [ax, az] = P(l[0], l[1]), [bx, bz] = P(l[2], l[3]), Lm = Math.hypot(bx - ax, bz - az); if (Lm < 0.05) return null; const ux = (bx - ax) / Lm, uz = (bz - az) / Lm, nx = -uz, nz = ux;
-    const mx = (ax + bx) / 2, mz = (az + bz) / 2, innen = (mitteAlle[0] - mx) * nx + (mitteAlle[1] - mz) * nz >= 0 ? 'a' : 'b';
-    const aussen = schl.some((poly) => poly.some((p, j) => { const q = poly[(j + 1) % poly.length]; return (Math.hypot(p[0] - ax, p[1] - az) < 0.02 && Math.hypot(q[0] - bx, q[1] - bz) < 0.02) || (Math.hypot(p[0] - bx, p[1] - bz) < 0.02 && Math.hypot(q[0] - ax, q[1] - az) < 0.02); }));
-    return { i, ax, az, bx, bz, L: Lm, ux, uz, nx, nz, innen, aussen }; }).filter(Boolean);
   const B = (x2 - x1) * k, T = (z2 - z1) * k;
   const flaechen = schl.length ? schl : [[[-B / 2, -T / 2], [B / 2, -T / 2], [B / 2, T / 2], [-B / 2, T / 2]]];
-  return { waende, flaechen, B, T, mitte: mitteAlle, offen: !schl.length };
+  const raeume = flaechen.map((poly, j) => { const m = skMitte(roh[j] || [[cx, cz]]), key = roh[j] ? Math.round(m[0] / 20) + '_' + Math.round(m[1] / 20) : 'r0'; return { key, poly, flaeche: skFlaeche(poly), mitte: skMitte(poly) }; });
+  s3NamenRaten(raeume, d);
+  const imRaum = (x, z) => { const r = raeume.find((r) => s3Innen(r.poly, x, z)); return r ? r.key : null; };
+  const waende = L.map((l, i) => { const [ax, az] = P(l[0], l[1]), [bx, bz] = P(l[2], l[3]), Lm = Math.hypot(bx - ax, bz - az); if (Lm < 0.05) return null; const ux = (bx - ax) / Lm, uz = (bz - az) / Lm, nx = -uz, nz = ux;
+    const mx = (ax + bx) / 2, mz = (az + bz) / 2, raumA = imRaum(mx + nx * 0.2, mz + nz * 0.2), raumB = imRaum(mx - nx * 0.2, mz - nz * 0.2);
+    const aussen = schl.length ? !raumA !== !raumB : false, innen = raumA ? 'a' : raumB ? 'b' : ((mitteAlle[0] - mx) * nx + (mitteAlle[1] - mz) * nz >= 0 ? 'a' : 'b');
+    return { i, ax, az, bx, bz, L: Lm, ux, uz, nx, nz, innen, aussen, raumA, raumB }; }).filter(Boolean);
+  return { waende, flaechen, raeume, B, T, mitte: mitteAlle, offen: !schl.length };
 }
 
+/* Raumnamen: gespeicherte oder geraten nach Größe und Form */
+const S3NAMEN = ['Wohnzimmer', 'Wohnen & Essen', 'Küche', 'Esszimmer', 'Schlafzimmer', 'Kinderzimmer', 'Arbeitszimmer', 'Gästezimmer', 'Bad', 'Gäste-WC', 'Flur', 'Diele', 'Ankleide', 'Hauswirtschaft', 'Abstellraum', 'Fitnessraum', 'Wintergarten', 'Garage'];
+const S3NASS = /Bad|WC|Küche|Dusche|Hauswirtschaft|Wasch/;
+function s3NamenRaten(raeume, d) {
+  const N = d.raumNamen = d.raumNamen || {}, sort = raeume.slice().sort((a, b) => b.flaeche - a.flaeche); let schlaf = 0;
+  sort.forEach((r, j) => { if (N[r.key]) { r.name = N[r.key]; return; } if (raeume.length === 1) { r.name = 'Raum'; return; }
+    let x1 = 1e9, x2 = -1e9, z1 = 1e9, z2 = -1e9; r.poly.forEach(([x, z]) => { x1 = Math.min(x1, x); x2 = Math.max(x2, x); z1 = Math.min(z1, z); z2 = Math.max(z2, z); }); const kurz = Math.min(x2 - x1, z2 - z1), lang = Math.max(x2 - x1, z2 - z1), a = r.flaeche;
+    r.name = a < 2.5 ? 'Abstellraum' : (lang / kurz > 2.2 && kurz < 1.8) ? 'Flur' : a < 7 ? 'Bad' : j === 0 ? 'Wohnen & Essen' : (schlaf++ === 0 ? 'Schlafzimmer' : 'Zimmer ' + (schlaf)); });
+  raeume.forEach((r, j) => { r.nr = j + 1; r.nass = S3NASS.test(r.name); });
+}
 /* ---------- Texturen ---------- */
 const S3K = {};
 function s3Kachel(id, f, f2) {
@@ -246,10 +263,11 @@ route('skizze3d', (id) => {
   nachRender(() => { lade3D().then(() => s3Start(p)).catch(() => info('3D konnte nicht geladen werden.')); s3Info(p); });
   const zurueck = p.skizzeLinien ? '#/skizze/' + id : '#/loslegen/' + id;
   return kopf('3D aus Skizze', p.name, zurueck) + `<div class="inhalt s3">
-    <div class="s3-modi"><button class="chip ${S3.modus === 'oben' ? 'an' : ''}" data-akt="s3Modus" data-m="oben">Von oben</button><button class="chip ${S3.modus === 'laufen' ? 'an' : ''}" data-akt="s3Modus" data-m="laufen">Durchlaufen</button><button class="chip ${S3.abend ? 'an' : ''}" data-akt="s3Abend">${S3.abend ? 'Abend' : 'Tag'}</button><button class="chip" data-akt="s3Raum" data-id="${id}">Raum ${zahl(G.B)} × ${zahl(G.T)} m · ${zahl(Math.round(fl * 10) / 10)} m²</button></div>
-    <div id="s3-buehne" class="s3-buehne ${S3.modus === 'laufen' ? 'laufen' : ''}"><p class="klein grau" style="padding:16px;color:#ccc">3D wird gebaut …</p></div>
-    <p class="klein grau s3-tipp">${S3.modus === 'laufen' ? 'Wischen = umsehen · Boden antippen = hingehen · Wand oder Möbel antippen = gestalten' : 'Wand, Boden oder Möbel antippen = gestalten · waagerecht wischen = drehen · zwei Finger = zoomen'}${G.offen ? ' · Tipp: Linien in der Skizze zu einem geschlossenen Raum verbinden, dann gibt es Boden und Decke genau in der Form.' : ''}</p>
+    <div class="s3-modi"><button class="chip ${S3.modus === 'praes' ? 'an' : ''}" data-akt="s3Modus" data-m="praes">Präsentation</button><button class="chip ${S3.modus === 'oben' ? 'an' : ''}" data-akt="s3Modus" data-m="oben">Gestalten</button><button class="chip ${S3.modus === 'laufen' ? 'an' : ''}" data-akt="s3Modus" data-m="laufen">Durchlaufen</button>${S3.modus === 'praes' ? '' : `<button class="chip ${S3.abend ? 'an' : ''}" data-akt="s3Abend">${S3.abend ? 'Abend' : 'Tag'}</button>`}<button class="chip ${S3.hq ? 'an' : ''}" data-akt="s3Qualitaet">${S3.hq ? 'Realistisch' : 'Schnell'}</button><button class="chip" data-akt="s3Raum" data-id="${id}">Raum ${zahl(G.B)} × ${zahl(G.T)} m · ${zahl(Math.round(fl * 10) / 10)} m²</button></div>
+    <div id="s3-buehne" class="s3-buehne ${S3.modus === 'laufen' ? 'laufen' : ''} ${S3.modus === 'praes' ? 'praes' : ''}"><p class="klein grau" style="padding:16px;color:#ccc">3D wird gebaut …</p></div>
+    <p class="klein grau s3-tipp">${S3.modus === 'praes' ? 'Nummer oder Raum antippen = Raum ansehen · „Hineinlaufen“ = direkt im Raum stehen · Raumnamen antippen = umbenennen' : S3.modus === 'laufen' ? 'Wischen = umsehen · Boden antippen = hingehen · Wand oder Möbel antippen = gestalten' : 'Wand, Boden oder Möbel antippen = gestalten · waagerecht wischen = drehen · zwei Finger = zoomen'}${G.offen ? ' · Tipp: Linien in der Skizze zu einem geschlossenen Raum verbinden, dann gibt es Boden und Decke genau in der Form.' : ''}</p>
     <div class="s3-leiste">
+      <button class="btn s3-ki" data-akt="s3KiFoto">✦ KI-Foto</button>
       <button class="btn hell" data-akt="s3Stile">✨ Stil-Ideen</button>
       <button class="btn hell" data-akt="s3MoebelNeu">＋ Möbel</button>
       <button class="btn hell" data-akt="s3Flaeche" data-a="boden">Boden</button>
@@ -274,7 +292,8 @@ function s3Start(p) {
   const v = S3.v = { p, box, r, sc, cam, T, pick: [], mauern: [], welt: null };
   try { if (T.RoomEnvironment) { const pm = new T.PMREMGenerator(r); v.env = pm.fromScene(new T.RoomEnvironment(), 0.04).texture; } } catch (e) {}
   s3Welt();
-  if (S3.modus === 'laufen') s3Laufen(); else s3Oben();
+  if (S3.modus === 'laufen') s3Laufen(); else if (S3.modus === 'praes') s3Praes(); else s3Oben();
+  if (S3.hq) s3LadeRealistisch().then(() => { if (S3.v === v) s3Composer(v); }).catch(() => {});
   /* Antippen */
   let down = null; const ray = new T.Raycaster();
   r.domElement.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: Date.now() }; });
@@ -283,9 +302,9 @@ function s3Start(p) {
     const rc = r.domElement.getBoundingClientRect(); ray.setFromCamera({ x: (e.clientX - rc.left) / rc.width * 2 - 1, y: -(e.clientY - rc.top) / rc.height * 2 + 1 }, cam);
     const hit = ray.intersectObjects(v.pick.filter((o) => o.visible), true)[0]; if (hit) s3Tippen(hit);
   });
-  const ro = () => { const w = box.clientWidth, h = box.clientHeight; if (w && h) { r.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); } };
+  const ro = () => { const w = box.clientWidth, h = box.clientHeight; if (w && h) { r.setSize(w, h); if (v.composer) v.composer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); } };
   window.addEventListener('resize', ro);
-  const loop = () => { if (!r.domElement.isConnected) { r.dispose(); window.removeEventListener('resize', ro); if (S3.v === v) S3.v = null; return; } if (v.tick) v.tick(); r.render(sc, cam); requestAnimationFrame(loop); };
+  const loop = () => { if (!r.domElement.isConnected) { r.dispose(); window.removeEventListener('resize', ro); if (S3.v === v) S3.v = null; return; } if (v.tick) v.tick(); if (v.composer) v.composer.render(); else r.render(sc, cam); requestAnimationFrame(loop); };
   loop();
 }
 function s3Mat(spec, L, H, wo) {
@@ -302,30 +321,35 @@ function s3Mat(spec, L, H, wo) {
 /* UVs einer Box-Seite (4 = Seite a, 5 = Seite b) auf Wandkoordinaten setzen */
 function s3UV(geo, face, u0, u1, v0, v1) { const uv = geo.attributes.uv; for (let k = face * 4; k < face * 4 + 4; k++) { const u = uv.getX(k), vv = uv.getY(k); uv.setXY(k, u0 + u * (u1 - u0), v0 + vv * (v1 - v0)); } uv.needsUpdate = true; }
 function s3Welt() {
-  const v = S3.v; if (!v) return; const { T, sc, p } = v, d = s3Daten(p), G = s3Geo(d), H = d.H / 100;
+  const v = S3.v; if (!v) return; const praes = S3.modus === 'praes', abendAlt = S3.abend; if (praes) S3.abend = true;
+  try { s3WeltBauen(v, praes); } finally { S3.abend = abendAlt; }
+}
+function s3WeltBauen(v, praes) {
+  const { T, sc, p } = v, d = s3Daten(p), G = s3Geo(d), H = d.H / 100;
   if (v.welt) { sc.remove(v.welt); v.welt.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
   const welt = v.welt = new T.Group(); sc.add(welt); v.pick = []; v.mauern = []; v.G = G; v.d = d;
   const gr = Math.max(G.B, G.T, 3);
-  sc.background = new T.Color(S3.abend ? '#0e1626' : (S3.modus === 'laufen' ? '#cfe1ef' : '#1a1d22'));
+  sc.background = new T.Color(praes ? '#07090d' : S3.abend ? '#0e1626' : (S3.modus === 'laufen' ? '#cfe1ef' : '#1a1d22'));
   sc.environment = S3.abend ? null : v.env || null;
-  const hemi = new T.HemisphereLight(0xfff4e6, 0xb9a58f, S3.abend ? 0.1 : 0.55); welt.add(hemi); welt.add(new T.AmbientLight(0xffffff, S3.abend ? 0.03 : 0.18));
-  const so = new T.DirectionalLight(0xfff0dc, S3.abend ? 0.03 : 0.7); so.position.set(gr * 0.6, gr * 1.4 + 4, gr * 0.9); so.castShadow = true; so.shadow.mapSize.set(2048, 2048); Object.assign(so.shadow.camera, { left: -gr, right: gr, top: gr, bottom: -gr, near: 0.5, far: gr * 4 + 10 }); so.shadow.bias = -0.0005; welt.add(so);
+  const hemi = new T.HemisphereLight(0xfff4e6, 0xb9a58f, S3.abend ? 0.1 : (S3.hq ? 0.38 : 0.55)); welt.add(hemi); welt.add(new T.AmbientLight(0xffffff, S3.abend ? 0.03 : (S3.hq ? 0.07 : 0.18)));
+  const so = new T.DirectionalLight(0xffeccc, S3.abend ? 0.03 : (S3.hq ? 1.25 : 0.7)); so.position.set(gr * 0.6, gr * 1.4 + 4, gr * 0.9); so.castShadow = true; so.shadow.mapSize.set(2048, 2048); Object.assign(so.shadow.camera, { left: -gr, right: gr, top: gr, bottom: -gr, near: 0.5, far: gr * 4 + 10 }); so.shadow.bias = -0.0005; welt.add(so);
   const M = (c, o) => new T.MeshStandardMaterial(Object.assign({ color: new T.Color(c), roughness: 0.85, envMapIntensity: S3.abend ? 0.05 : 0.3 }, o || {}));
   const box = (w, h, dd, m, x, y, z, ud) => { const me = new T.Mesh(new T.BoxGeometry(w, h, dd), m.isMaterial || Array.isArray(m) ? m : M(m)); me.position.set(x, y, z); me.castShadow = me.receiveShadow = true; if (ud) { me.userData = ud; v.pick.push(me); } welt.add(me); return me; };
   /* Gelände */
-  const gras = new T.Mesh(new T.PlaneGeometry(gr * 8 + 40, gr * 8 + 40), M(S3.abend ? '#1f2a1b' : '#5f7d45', { roughness: 1, envMapIntensity: 0 })); gras.rotation.x = -Math.PI / 2; gras.position.y = -0.03; gras.receiveShadow = true; gras.userData = { art: 'aussen' }; welt.add(gras); v.pick.push(gras);
+  const gras = new T.Mesh(new T.PlaneGeometry(gr * 8 + 40, gr * 8 + 40), M(praes ? '#121711' : S3.abend ? '#1f2a1b' : '#5f7d45', { roughness: 1, envMapIntensity: 0 })); gras.rotation.x = -Math.PI / 2; gras.position.y = -0.03; gras.receiveShadow = true; gras.userData = { art: 'aussen' }; welt.add(gras); v.pick.push(gras);
   /* Boden + Decke in der gezeichneten Form */
   const shape = (poly, s) => { const sh = new T.Shape(); poly.forEach(([x, z], i) => (i ? sh.lineTo(x, s * z) : sh.moveTo(x, s * z))); sh.closePath(); return sh; };
-  const bm = s3Mat(d.boden, 1, 1, 'b'); if (bm.mat.map) { bm.mat.map.repeat.set(1 / bm.mx, 1 / bm.my); if (bm.mat.bumpMap) bm.mat.bumpMap.repeat.copy(bm.mat.map.repeat); }
-  const dm = s3Mat(d.decke, 1, 1, 'd'); if (dm.mat.map) { dm.mat.map.repeat.set(1 / dm.mx, 1 / dm.my); if (dm.mat.bumpMap) dm.mat.bumpMap.repeat.copy(dm.mat.map.repeat); }
-  dm.mat.side = T.FrontSide; if (!S3.abend) { dm.mat.emissive = new T.Color(dm.mat.map ? '#ffffff' : (d.decke.f || '#f7f7f5')); dm.mat.emissiveIntensity = dm.mat.map ? 0.12 : 0.28; if (dm.mat.map) dm.mat.emissiveMap = dm.mat.map; }
-  G.flaechen.forEach((poly) => {
-    const b = new T.Mesh(new T.ShapeGeometry(shape(poly, -1)), bm.mat); b.rotation.x = -Math.PI / 2; b.position.y = 0.002; b.receiveShadow = true; b.userData = { art: 'boden' }; welt.add(b); v.pick.push(b);
+    const dm = s3Mat(d.decke, 1, 1, 'd'); if (dm.mat.map) { dm.mat.map.repeat.set(1 / dm.mx, 1 / dm.my); if (dm.mat.bumpMap) dm.mat.bumpMap.repeat.copy(dm.mat.map.repeat); }
+  dm.mat.side = T.FrontSide; if (!S3.abend) { dm.mat.emissive = new T.Color(dm.mat.map ? '#ffffff' : (d.decke.f || '#f7f7f5')); dm.mat.emissiveIntensity = (dm.mat.map ? 0.12 : 0.28) * (S3.hq ? 0.55 : 1); if (dm.mat.map) dm.mat.emissiveMap = dm.mat.map; }
+  const bCache = {};
+  G.raeume.forEach((rm) => { const poly = rm.poly, spec = (d.bodenR && d.bodenR[rm.key]) || d.boden, ck = JSON.stringify(spec);
+    if (!bCache[ck]) { const x = s3Mat(spec, 1, 1, 'b'); if (x.mat.map) { x.mat.map.repeat.set(1 / x.mx, 1 / x.my); if (x.mat.bumpMap) x.mat.bumpMap.repeat.copy(x.mat.map.repeat); } bCache[ck] = x; }
+    const b = new T.Mesh(new T.ShapeGeometry(shape(poly, -1)), bCache[ck].mat); b.rotation.x = -Math.PI / 2; b.position.y = 0.002; b.receiveShadow = true; b.userData = { art: 'boden', raum: rm.key }; welt.add(b); v.pick.push(b);
     const de = new T.Mesh(new T.ShapeGeometry(shape(poly, 1)), dm.mat); de.rotation.x = Math.PI / 2; de.position.y = H; de.userData = { art: 'decke' }; de.visible = S3.modus === 'laufen'; welt.add(de); v.pick.push(de); v.decke = (v.decke || []).concat(de);
   });
   v.decke = welt.children.filter((c) => c.userData.art === 'decke');
   /* Wände – jede Seite eigenes Material, Türen/Fenster als Öffnungen */
-  const t = 0.14, putz = M('#dcd7cf', { roughness: 0.95 }), glas = new T.MeshStandardMaterial({ color: '#bfe0f2', transparent: true, opacity: 0.28, roughness: 0.04, metalness: 0.1, envMapIntensity: 1 }), rahmenM = M('#f3f1ec', { roughness: 0.5 }), dunkelM = M('#3a3633', { roughness: 0.4 });
+  const t = 0.14, putz = M(praes ? '#8d8881' : '#dcd7cf', { roughness: 0.95 }), kappe = praes ? M('#1c1d20', { roughness: 0.7 }) : putz, glas = new T.MeshStandardMaterial({ color: '#bfe0f2', transparent: true, opacity: 0.28, roughness: 0.04, metalness: 0.1, envMapIntensity: 1 }), rahmenM = M('#f3f1ec', { roughness: 0.5 }), dunkelM = M('#3a3633', { roughness: 0.4 });
   G.waende.forEach((w) => {
     const sa = s3Seite(d, w.i, 'a'), sb = s3Seite(d, w.i, 'b'), A = s3Mat(sa, w.L, H, 'w'), Bm = s3Mat(sb, w.L, H, 'w');
     const ganzA = (S3M[sa.m] || {}).ganz, ganzB = (S3M[sb.m] || {}).ganz;
@@ -337,7 +361,7 @@ function s3Welt() {
       const ma = ganzA ? [s0 / w.L, s1 / w.L, y0 / H, y1 / H] : [s0 / A.mx, s1 / A.mx, y0 / A.my, y1 / A.my];
       const mb2 = ganzB ? [(w.L - s1) / w.L, (w.L - s0) / w.L, y0 / H, y1 / H] : [(w.L - s1) / Bm.mx, (w.L - s0) / Bm.mx, y0 / Bm.my, y1 / Bm.my];
       s3UV(geo, 4, ...ma); s3UV(geo, 5, ...mb2);
-      const me = new T.Mesh(geo, [putz, putz, putz, putz, A.mat, Bm.mat]); const mid = (s0 + s1) / 2;
+      const me = new T.Mesh(geo, [putz, putz, kappe, putz, A.mat, Bm.mat]); const mid = (s0 + s1) / 2;
       me.position.set(w.ax + w.ux * mid, (y0 + y1) / 2, w.az + w.uz * mid); me.rotation.y = rot; me.castShadow = me.receiveShadow = true; me.userData = ud(); welt.add(me); v.pick.push(me); };
     let pos = -t / 2;
     oe.forEach((o) => { teil(pos, o.s0, 0, H); teil(o.s0, o.s1, o.oben, H); if (o.unten > 0.01) teil(o.s0, o.s1, 0, o.unten); pos = Math.max(pos, o.s1);
@@ -356,16 +380,22 @@ function s3Welt() {
     /* Sockelleiste innen (nicht bei Fliesen/Kassetten) */
     ['a', 'b'].forEach((s) => { const sp = s === 'a' ? sa : sb, Mm = S3M[sp.m] || {}; if (Mm.ganz || Mm.kat === 'Stein & Fliese' || (w.aussen && s !== w.innen)) return; const sg = s === 'a' ? 1 : -1; let a0 = 0; const stk = (s0, s1) => { if (s1 - s0 < 0.05) return; const mid = (s0 + s1) / 2, me = new T.Mesh(new T.BoxGeometry(s1 - s0, 0.07, 0.012), rahmenM); me.position.set(w.ax + w.ux * mid + w.nx * sg * (t / 2 + 0.006), 0.035, w.az + w.uz * mid + w.nz * sg * (t / 2 + 0.006)); me.rotation.y = rot; welt.add(me); }; oe.filter((o) => o.unten < 0.3).forEach((o) => { stk(a0, o.s0); a0 = o.s1; }); stk(a0, w.L); });
     /* Licht: LED-Rand */
-    if (d.decke.lampe === 'led') ['a', 'b'].forEach((s) => { if (w.aussen && s !== w.innen) return; const sg = s === 'a' ? 1 : -1, me = new T.Mesh(new T.BoxGeometry(w.L, 0.03, 0.02), new T.MeshBasicMaterial({ color: S3.abend ? '#ffd9a0' : '#fff3df' })); me.position.set((w.ax + w.bx) / 2 + w.nx * sg * 0.12, H - 0.06, (w.az + w.bz) / 2 + w.nz * sg * 0.12); me.rotation.y = rot; welt.add(me); });
+    if (d.decke.lampe === 'led') ['a', 'b'].forEach((s) => { if (w.aussen && s !== w.innen) return; const sg = s === 'a' ? 1 : -1, me = new T.Mesh(new T.BoxGeometry(w.L, 0.03, 0.02), s3Glueh(T, S3.abend ? '#ffd9a0' : '#fff3df')); me.position.set((w.ax + w.bx) / 2 + w.nx * sg * 0.12, H - 0.06, (w.az + w.bz) / 2 + w.nz * sg * 0.12); me.rotation.y = rot; welt.add(me); });
     if (d.decke.m === 'stuck') ['a', 'b'].forEach((s) => { if (w.aussen && s !== w.innen) return; const sg = s === 'a' ? 1 : -1, me = new T.Mesh(new T.BoxGeometry(w.L, 0.09, 0.09), M(d.decke.f, { roughness: 0.8 })); me.position.set((w.ax + w.bx) / 2 + w.nx * sg * (t / 2 + 0.03), H - 0.045, (w.az + w.bz) / 2 + w.nz * sg * (t / 2 + 0.03)); me.rotation.y = rot; me.visible = S3.modus === 'laufen'; welt.add(me); v.decke.push(me); });
   });
   /* Decke: Holzbalken */
   if (d.decke.m === 'balken') { const quer = G.B < G.T, n = Math.max(2, Math.floor((quer ? G.T : G.B) / 0.8)); for (let i = 1; i < n; i++) { const pos = -((quer ? G.T : G.B) / 2) + i * (quer ? G.T : G.B) / n; const me = box(quer ? G.B : 0.14, 0.2, quer ? 0.14 : G.T, M(d.decke.f, { roughness: 0.8 }), quer ? 0 : pos, H - 0.1, quer ? pos : 0); me.visible = S3.modus === 'laufen'; v.decke.push(me); } }
+  /* Präsentation: Wegeleuchten ums Haus, Terrasse vor der größten Fensterfront */
+  if (praes) { const leuchte = s3Glueh(T, '#ffe2b0'); let x1 = 1e9, x2 = -1e9, z1 = 1e9, z2 = -1e9; G.waende.forEach((w) => { x1 = Math.min(x1, w.ax, w.bx); x2 = Math.max(x2, w.ax, w.bx); z1 = Math.min(z1, w.az, w.bz); z2 = Math.max(z2, w.az, w.bz); }); const o = 1.1;
+    const pfad = (ax, az, bx, bz) => { const L2 = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L2 / 1.4)); for (let i = 0; i <= n; i++) { const me = new T.Mesh(new T.CylinderGeometry(0.04, 0.05, 0.35, 10), leuchte); me.position.set(ax + (bx - ax) * i / n, 0.17, az + (bz - az) * i / n); welt.add(me); } };
+    pfad(x1 - o, z2 + o, x2 + o, z2 + o); pfad(x1 - o, z1 - o, x1 - o, z2 + o);
+    const weg = new T.Mesh(new T.PlaneGeometry(x2 - x1 + 2 * o + 0.6, 1.4), M('#2b2d31', { roughness: 0.9 })); weg.rotation.x = -Math.PI / 2; weg.position.set((x1 + x2) / 2, -0.015, z2 + o + 0.9); welt.add(weg);
+    const terr = new T.Mesh(new T.BoxGeometry(0.9, 0.04, z2 - z1), M('#4a3b2f', { roughness: 0.8 })); terr.position.set(x2 + 0.55, 0.0, (z1 + z2) / 2); terr.receiveShadow = true; welt.add(terr); }
   /* Lampen */
-  const warm = S3.abend ? 1.6 : 0.35, lampen = d.decke.lampe || 'pendel';
-  G.flaechen.forEach((poly) => { const [mx, mz] = skMitte(poly);
-    if (lampen === 'pendel') { const cord = box(0.01, 0.7, 0.01, '#222', mx, H - 0.35, mz); const sch = new T.Mesh(new T.ConeGeometry(0.22, 0.24, 28, 1, true), M('#2b2b2b', { side: T.DoubleSide, roughness: 0.4 })); sch.position.set(mx, H - 0.8, mz); welt.add(sch); const bir = new T.Mesh(new T.SphereGeometry(0.05, 12, 8), new T.MeshBasicMaterial({ color: '#fff2d6' })); bir.position.set(mx, H - 0.86, mz); welt.add(bir); const pl = new T.PointLight(0xffd9a8, warm, 9, 1.6); pl.position.set(mx, H - 0.9, mz); welt.add(pl); v.decke.push(cord, sch); }
-    if (lampen === 'spots') { const pl = new T.PointLight(0xffe2b8, warm * 0.9, 9, 1.6); pl.position.set(mx, H - 0.3, mz); welt.add(pl); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => { const sp = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 0.01, 16), new T.MeshBasicMaterial({ color: '#fff4dc' })); sp.position.set(mx + a * G.B / 4, H - 0.01, mz + b * G.T / 4); welt.add(sp); v.decke.push(sp); }); }
+  const warm = praes ? 2.2 : S3.abend ? 1.6 : 0.35, lampen = praes && (d.decke.lampe || 'pendel') === 'keine' ? 'spots' : (d.decke.lampe || 'pendel');
+  G.flaechen.slice(0, 8).forEach((poly) => { const [mx, mz] = skMitte(poly);
+    if (lampen === 'pendel') { const cord = box(0.01, 0.7, 0.01, '#222', mx, H - 0.35, mz); const sch = new T.Mesh(new T.ConeGeometry(0.22, 0.24, 28, 1, true), M('#2b2b2b', { side: T.DoubleSide, roughness: 0.4 })); sch.position.set(mx, H - 0.8, mz); welt.add(sch); const bir = new T.Mesh(new T.SphereGeometry(0.05, 12, 8), s3Glueh(T, '#fff2d6')); bir.position.set(mx, H - 0.86, mz); welt.add(bir); const pl = new T.PointLight(0xffd9a8, warm, 9, 1.6); pl.position.set(mx, H - 0.9, mz); welt.add(pl); v.decke.push(cord, sch); }
+    if (lampen === 'spots') { const pl = new T.PointLight(0xffe2b8, warm * 0.9, 9, 1.6); pl.position.set(mx, H - 0.3, mz); welt.add(pl); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => { const sp = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 0.01, 16), s3Glueh(T, '#fff4dc')); sp.position.set(mx + a * Math.sqrt(skFlaeche(poly)) / 4, H - 0.01, mz + b * Math.sqrt(skFlaeche(poly)) / 4); welt.add(sp); v.decke.push(sp); }); }
     if (lampen === 'led') { const pl = new T.PointLight(0xffd9a0, warm * 0.8, 10, 1.4); pl.position.set(mx, H - 0.2, mz); welt.add(pl); }
   });
   v.decke.forEach((o) => { o.visible = S3.modus === 'laufen'; });
@@ -390,8 +420,8 @@ function s3FreierPlatz(d, radius, ausser) {
   return best ? [Math.round(best.x * 100) / 100, Math.round(best.z * 100) / 100] : G.mitte;
 }
 /* Start beim Durchlaufen: am Rand des größten Raums, Blick in den Raum (wie beim Hereinkommen) */
-function s3Startpunkt(d) {
-  const G = s3Geo(d), poly = G.flaechen.slice().sort((a, b) => skFlaeche(b) - skFlaeche(a))[0], [cx, cz] = skMitte(poly); let best = null;
+function s3Startpunkt(d, nurPoly) {
+  const G = s3Geo(d), poly = nurPoly || G.flaechen.slice().sort((a, b) => skFlaeche(b) - skFlaeche(a))[0], [cx, cz] = skMitte(poly); let best = null;
   let x1 = 1e9, x2 = -1e9, z1 = 1e9, z2 = -1e9; poly.forEach(([x, z]) => { x1 = Math.min(x1, x); x2 = Math.max(x2, x); z1 = Math.min(z1, z); z2 = Math.max(z2, z); });
   for (let x = x1 + 0.1; x < x2; x += 0.2) for (let z = z1 + 0.1; z < z2; z += 0.2) { if (!s3Innen(poly, x, z)) continue; let a = 1e9; G.waende.forEach((w) => { const t = Math.max(0, Math.min(w.L, (x - w.ax) * w.ux + (z - w.az) * w.uz)); a = Math.min(a, Math.hypot(w.ax + w.ux * t - x, w.az + w.uz * t - z)); }); if (a < 0.55) continue; const sc = Math.hypot(x - cx, z - cz) - Math.max(0, a - 0.9) * 2; if (!best || sc > best.sc) best = { x, z, sc }; }
   if (!best) return [cx, cz, 0];
@@ -445,7 +475,7 @@ function s3Tippen(hit) {
     const tt = w ? Math.max(0, Math.min(1, ((hit.point.x - w.ax) * w.ux + (hit.point.z - w.az) * w.uz) / w.L)) : 0.5;
     S3.blatt = { art: 'wand', i: u.i, seite, t: tt }; s3BlattZeigen(); return;
   }
-  if (u.art === 'boden') { if (S3.modus === 'laufen' && v.gehZu) { v.gehZu(hit.point.x, hit.point.z); return; } S3.blatt = { art: 'boden' }; s3BlattZeigen(); return; }
+  if (u.art === 'boden') { if (S3.modus === 'laufen' && v.gehZu) { v.gehZu(hit.point.x, hit.point.z); return; } if (S3.modus === 'praes') { AKT.s3Pin({ k: u.raum }); return; } S3.kat = null; S3.blatt = { art: 'boden', raum: u.raum }; s3BlattZeigen(); return; }
   if (u.art === 'decke') { S3.blatt = { art: 'decke' }; s3BlattZeigen(); }
 }
 function s3Fertig(grund) { speichern(); s3Welt(); const p = S3.v && S3.v.p || projekt(S3.pid); if (p) s3Info(p); }
@@ -476,8 +506,8 @@ function s3BlattZeigen() {
       ${oe.map((o, j) => `<div class="s3-oeff"><b>${esc((S3OEFF[o.typ] || {}).n || o.typ)}</b> ${o.b} cm<span class="zeile"><button class="chip" data-akt="s3OeffPos" data-j="${j}" data-r="-1" aria-label="nach links">◀</button><button class="chip" data-akt="s3OeffPos" data-j="${j}" data-r="1" aria-label="nach rechts">▶</button><button class="chip" data-akt="s3OeffB" data-j="${j}" data-r="-10">−</button><button class="chip" data-akt="s3OeffB" data-j="${j}" data-r="10">＋</button>${o.typ === 'tuer' ? `<button class="chip" data-akt="s3OeffAuf" data-j="${j}">Aufschlag</button>` : ''}<button class="chip" data-akt="s3OeffWeg" data-j="${j}">Entfernen</button></span></div>`).join('')}
       <button class="btn hell voll" data-akt="s3WandWeg" style="margin-top:8px">Wand entfernen (Durchbruch)</button>`;
   } else if (B.art === 'boden' || B.art === 'decke') {
-    const sp = B.art === 'boden' ? d.boden : d.decke, wo = B.art === 'boden' ? 'b' : 'd', M = S3M[sp.m] || S3M.farbe;
-    h = `<div class="s3-kopf"><b>${B.art === 'boden' ? 'Boden' : 'Decke & Licht'}</b><button class="x" data-akt="s3Zu" aria-label="Schließen">×</button></div>${matGrid(wo, sp, 's3FlMat', `data-a="${B.art}"`)}
+    const sp = B.art === 'boden' ? s3BodenLesen() : d.decke, wo = B.art === 'boden' ? 'b' : 'd', M = S3M[sp.m] || S3M.farbe, RR = s3Geo(d).raeume, rn = B.raum && RR.find((r) => r.key === B.raum);
+    h = `<div class="s3-kopf"><b>${B.art === 'boden' ? 'Boden' + (rn && !S3.bodenAlle ? ' · ' + esc(rn.name) : '') : 'Decke & Licht'}</b><button class="x" data-akt="s3Zu" aria-label="Schließen">×</button></div>${B.art === 'boden' && RR.length > 1 ? `<div class="s3-kats"><button class="chip ${!S3.bodenAlle ? 'an' : ''}" data-akt="s3BodenWo" data-w="raum">Nur ${esc(rn ? rn.name : 'diesen Raum')}</button><button class="chip ${S3.bodenAlle ? 'an' : ''}" data-akt="s3BodenWo" data-w="alle">Alle Räume</button></div>` : ''}${matGrid(wo, sp, 's3FlMat', `data-a="${B.art}"`)}
       <p class="klein grau s3-lbl">Farbe</p>${farben(sp, 's3FlF', 1).replace(/data-akt="s3FlF"/g, `data-akt="s3FlF" data-a="${B.art}"`).replace(/data-ein="s3FlFF"/g, `data-ein="s3FlFF" data-a="${B.art}"`)}${M.f2 ? `<p class="klein grau s3-lbl">Farbe 2 / Fuge</p>${farben(sp, 's3FlF', 2).replace(/data-akt="s3FlF"/g, `data-akt="s3FlF" data-a="${B.art}"`).replace(/data-ein="s3FlFF"/g, `data-ein="s3FlFF" data-a="${B.art}"`)}` : ''}
       ${matInfo(sp)}
       ${B.art === 'decke' ? `<p class="klein grau s3-lbl">Licht</p><div class="s3-kats">${[['pendel', 'Pendelleuchte'], ['spots', 'Spots'], ['led', 'LED indirekt'], ['keine', 'Keine']].map(([k, n]) => `<button class="chip ${d.decke.lampe === k ? 'an' : ''}" data-akt="s3Lampe" data-l="${k}">${n}</button>`).join('')}</div>` : ''}`;
@@ -520,7 +550,7 @@ AKT.s3Modus = (d) => { S3.modus = d.m; S3.blatt = null; render(); };
 AKT.s3Abend = () => { S3.abend = !S3.abend; render(); };
 AKT.s3Raum = () => { S3.blatt = { art: 'raum' }; s3BlattZeigen(); };
 AKT.s3Stile = () => { S3.blatt = { art: 'stile' }; s3BlattZeigen(); };
-AKT.s3Flaeche = (d) => { S3.kat = null; S3.blatt = { art: d.a }; s3BlattZeigen(); };
+AKT.s3Flaeche = (d) => { S3.kat = null; S3.blatt = { art: d.a, raum: d.a === 'boden' ? S3.raum : null }; s3BlattZeigen(); };
 AKT.s3AlleWaende = () => { const d = s3D(), G = s3Geo(d), w = G.waende.slice().sort((a, b) => b.L - a.L)[0]; if (!w) return; S3.blatt = { art: 'wand', i: w.i, seite: w.innen, t: 0.5, alle: true }; s3BlattZeigen(); toast('Gestalte eine Wand – dann „Auf alle Innenwände“'); };
 AKT.s3WandMat = (dd) => { const sp = s3Spec(), M = S3M[dd.m]; if (!sp) return; const alt = sp.m; sp.m = dd.m; if (alt !== dd.m) { sp.f = M.f; sp.f2 = M.f2; } s3Neu('Wand gestaltet'); };
 AKT.s3WandF = (dd) => { const sp = s3Spec(); if (!sp) return; if (dd.nr === '2') sp.f2 = dd.f; else sp.f = dd.f; s3Neu(); };
@@ -534,9 +564,9 @@ AKT.s3OeffB = (dd) => { const d = s3D(), B = S3.blatt, o = d.oeff[B.i][+dd.j]; o
 AKT.s3OeffAuf = (dd) => { const d = s3D(), B = S3.blatt, o = d.oeff[B.i][+dd.j]; o.auf = o.auf === 'b' ? 'a' : 'b'; s3Neu(); };
 AKT.s3OeffWeg = (dd) => { const d = s3D(), B = S3.blatt; d.oeff[B.i].splice(+dd.j, 1); s3Neu(); };
 AKT.s3WandWeg = () => frage('Diese Wand entfernen? In echt: tragende Wände nur mit Statiker!', () => { const d = s3D(), B = S3.blatt, p = s3P(); const l = d.linien[B.i]; if (p.skizzeLinien) p.skizzeLinien = p.skizzeLinien.filter((x) => !(x[0] === l[0] && x[1] === l[1] && x[2] === l[2] && x[3] === l[3])); d.linien.splice(B.i, 1); d.quelle = JSON.stringify(p.skizzeLinien || []); const W2 = {}, O2 = {}; Object.keys(d.waende).forEach((k) => { k = +k; if (k !== B.i) W2[k > B.i ? k - 1 : k] = d.waende[k]; }); Object.keys(d.oeff).forEach((k) => { k = +k; if (k !== B.i) O2[k > B.i ? k - 1 : k] = d.oeff[k]; }); d.waende = W2; d.oeff = O2; S3.blatt = null; s3Neu('Wand entfernt'); });
-AKT.s3FlMat = (dd) => { const d = s3D(), sp = dd.a === 'boden' ? d.boden : d.decke, M = S3M[dd.m]; if (sp.m !== dd.m) { sp.f = M.f; sp.f2 = M.f2; } sp.m = dd.m; s3Neu(dd.a === 'boden' ? 'Boden' : 'Decke'); };
-AKT.s3FlF = (dd) => { const d = s3D(), sp = dd.a === 'boden' ? d.boden : d.decke; if (dd.nr === '2') sp.f2 = dd.f; else sp.f = dd.f; s3Neu(); };
-EIN.s3FlFF = (val, dd) => { const d = s3D(), sp = dd.a === 'boden' ? d.boden : d.decke; if (dd.nr === '2') sp.f2 = val; else sp.f = val; s3Fertig(); };
+AKT.s3FlMat = (dd) => { const d = s3D(), sp = dd.a === 'boden' ? s3BodenZiel() : d.decke, M = S3M[dd.m]; if (sp.m !== dd.m) { sp.f = M.f; sp.f2 = M.f2; } sp.m = dd.m; s3Neu(dd.a === 'boden' ? 'Boden' : 'Decke'); };
+AKT.s3FlF = (dd) => { const d = s3D(), sp = dd.a === 'boden' ? s3BodenZiel() : d.decke; if (dd.nr === '2') sp.f2 = dd.f; else sp.f = dd.f; s3Neu(); };
+EIN.s3FlFF = (val, dd) => { const d = s3D(), sp = dd.a === 'boden' ? s3BodenZiel() : d.decke; if (dd.nr === '2') sp.f2 = val; else sp.f = val; s3Fertig(); };
 AKT.s3Lampe = (dd) => { s3D().decke.lampe = dd.l; s3Neu('Licht'); };
 AKT.s3Hoehe = (dd) => { s3D().H = +dd.k; s3Neu('Raumhöhe'); };
 AKT.s3Kaestchen = (dd) => { s3D().kaestchen = +dd.k; s3Neu('Maßstab'); render(); };
@@ -547,7 +577,7 @@ AKT.s3Stil = (dd) => { const s = S3STILE.find((x) => x.id === dd.s), d = s3D(), 
   G.waende.forEach((w) => { (w.aussen ? [w.innen] : ['a', 'b']).forEach((sd) => { Object.assign(s3Seite(d, w.i, sd), { m: s.wand.m, f: s.wand.f, f2: s.wand.f2 }); }); if (w.aussen) Object.assign(s3Seite(d, w.i, w.innen === 'a' ? 'b' : 'a'), { m: 'farbe', f: '#ece6dc' }); });
   if (s.alleAkzent) G.waende.forEach((w) => (w.aussen ? [w.innen] : ['a', 'b']).forEach((sd) => Object.assign(s3Seite(d, w.i, sd), { m: s.akzent.m, f: s.akzent.f, f2: s.akzent.f2 })));
   else if (akz) Object.assign(s3Seite(d, akz.i, akz.innen), { m: s.akzent.m, f: s.akzent.f, f2: s.akzent.f2 });
-  d.boden = Object.assign({}, s.boden); d.decke = Object.assign({}, s.decke);
+  d.boden = Object.assign({}, s.boden); d.bodenR = {}; d.decke = Object.assign({}, s.decke);
   if (d.nass && [s.boden.m, s.akzent.m, s.wand.m].some((m) => S3M[m].nass === false)) toast('Hinweis: Nicht alles davon passt in einen Nassraum – siehe Hinweise unten');
   else toast(s.n + ' angewendet'); s3Neu('Stil ' + s.n); };
 /* Möbel */
@@ -573,14 +603,15 @@ function s3Info(p) {
   const el = document.getElementById('s3-info'); if (!el) return;
   const d = s3Daten(p), G = s3Geo(d), H = d.H / 100, fl = G.flaechen.reduce((s, f) => s + skFlaeche(f), 0), pos = {};
   const add = (spec, m2, was) => { const M = S3M[spec.m] || S3M.farbe, k = M.n + (was ? ' (' + was + ')' : ''); pos[k] = pos[k] || { m2: 0, a: M.preis[0], b: M.preis[1] }; pos[k].m2 += m2; };
-  add(d.boden, fl, 'Boden'); add(d.decke, d.decke.m === 'stuck' ? G.waende.reduce((s, w) => s + w.L, 0) : fl, 'Decke');
+  G.raeume.forEach((r) => add((d.bodenR && d.bodenR[r.key]) || d.boden, r.flaeche, 'Boden')); add(d.decke, d.decke.m === 'stuck' ? G.waende.reduce((s, w) => s + w.L, 0) : fl, 'Decke');
   G.waende.forEach((w) => { const off = (d.oeff[w.i] || []).reduce((s, o) => { const O = S3OEFF[o.typ] || S3OEFF.tuer; return s + o.b / 100 * (Math.min(O.oben, H) - O.unten); }, 0); (w.aussen ? [w.innen] : ['a', 'b']).forEach((s) => add(s3Seite(d, w.i, s), Math.max(0, w.L * H - off), 'Wand')); });
   const zeilen = Object.entries(pos).filter(([, x]) => x.m2 > 0.1), sa = zeilen.reduce((s, [, x]) => s + x.m2 * x.a, 0), sb = zeilen.reduce((s, [, x]) => s + x.m2 * x.b, 0);
   const hin = [], alleO = [].concat(...Object.values(d.oeff));
   if (G.offen) hin.push('Die Linien bilden noch keinen geschlossenen Raum – in der Skizze die Endpunkte verbinden (sie rasten ein).');
   if (!alleO.some((o) => S3OEFF[o.typ] && S3OEFF[o.typ].glas)) hin.push('Kein Fenster: Aufenthaltsräume brauchen Tageslicht; Bad/WC ohne Fenster brauchen einen Lüfter.');
   if (!alleO.some((o) => S3OEFF[o.typ] && S3OEFF[o.typ].geh)) hin.push('Keine Tür eingezeichnet – Wand antippen und „＋ Tür“ wählen.');
-  if (d.nass) { const nicht = [d.boden].concat(G.waende.map((w) => s3Seite(d, w.i, w.innen))).filter((s) => (S3M[s.m] || {}).nass === false).map((s) => S3M[s.m].n); if (nicht.length) hin.push('Nassraum: ' + [...new Set(nicht)].join(', ') + ' nur außerhalb des Spritzbereichs bzw. nicht geeignet.'); }
+  G.raeume.filter((r) => r.nass).forEach((r) => { const nicht = [(d.bodenR && d.bodenR[r.key]) || d.boden].concat(G.waende.filter((w) => w.raumA === r.key || w.raumB === r.key).map((w) => s3Seite(d, w.i, w.raumA === r.key ? 'a' : 'b'))).filter((x) => (S3M[x.m] || {}).nass === false).map((x) => S3M[x.m].n); if (nicht.length) hin.push(r.name + ': ' + [...new Set(nicht)].join(', ') + ' – im Nassbereich nicht geeignet.'); });
+  if (d.nass && G.raeume.length === 1) { const nicht = [d.boden].concat(G.waende.map((w) => s3Seite(d, w.i, w.innen))).filter((s) => (S3M[s.m] || {}).nass === false).map((s) => S3M[s.m].n); if (nicht.length) hin.push('Nassraum: ' + [...new Set(nicht)].join(', ') + ' nur außerhalb des Spritzbereichs bzw. nicht geeignet.'); }
   if (d.H < 240) hin.push('Raumhöhe unter 2,40 m: für Aufenthaltsräume schreiben viele Landesbauordnungen mind. 2,40 m vor (Dachgeschoss/Altbau Ausnahmen).');
   const wandM = G.waende.map((w) => s3Seite(d, w.i, w.innen).m), akustik = wandM.filter((m) => ['lamellen', 'hexfilz', 'filzquadrat', 'moos'].includes(m)).length;
   if (fl > 25 && !akustik && !['teppich', 'kork'].includes(d.boden.m)) hin.push('Großer Raum mit harten Flächen hallt – eine Wand mit Akustik-Lamellen oder Filz macht es spürbar ruhiger.');
@@ -595,3 +626,116 @@ const s3KreuztOrig = s3Kreuzt;
 s3Kreuzt = function (ax, az, bx, bz) { if (!S3.v || !S3.v.mauern || !S3.v.p || S3.v.p.id !== S3.pid) return false; return s3KreuztOrig(ax, az, bx, bz); };
 HILFE.s3MoebelNeu = 'Möbel aus dem Katalog in den Raum stellen. Danach drehen, verschieben, Farbe und Maße ändern.';
 HILFE.s3AlleWaende = 'Eine Wand gestalten und dann mit einem Tipp auf alle Innenwände übertragen.';
+
+/* ---------- Präsentation (Nacht-Ansicht wie ein Immobilien-Exposé: Raum-Nummern, Raumkarte, Hineinlaufen) ---------- */
+const s3Einheit = (m2) => S3.ft ? zahl(Math.round(m2 * 10.7639)) + ' sq ft' : zahl(Math.round(m2 * 10) / 10) + ' m²';
+function s3BodenLesen() { const d = s3D(), B = S3.blatt; return (B && B.raum && !S3.bodenAlle && d.bodenR && d.bodenR[B.raum]) || d.boden; }
+function s3BodenZiel() { const d = s3D(), B = S3.blatt; if (S3.bodenAlle) { d.bodenR = {}; return d.boden; } if (B && B.raum && s3Geo(d).raeume.length > 1) { d.bodenR = d.bodenR || {}; return (d.bodenR[B.raum] = d.bodenR[B.raum] || Object.assign({}, d.boden)); } return d.boden; }
+AKT.s3BodenWo = (dd) => { S3.bodenAlle = dd.w === 'alle'; s3BlattZeigen(); };
+function s3Praes() {
+  const v = S3.v, T = v.T, G = v.G, gr = Math.max(G.B, G.T, 3);
+  v.r.domElement.style.touchAction = ''; v.cam.fov = 40; v.cam.updateProjectionMatrix();
+  const hoch = (v.box.clientHeight || 400) > (v.box.clientWidth || 360) * 1.1 ? 1.5 : 1.05;
+  v.cam.position.set(gr * 0.15, (gr * 1.55 + 3) * hoch, gr * 0.62 * hoch);
+  const ctl = v.ctl = new T.OrbitControls(v.cam, v.r.domElement); ctl.scrollDurch = true; ctl.target.set(0, 0, 0); ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI * 0.44; ctl.minDistance = 2; ctl.maxDistance = gr * 5 + 8;
+  if (!S3.raum || !G.raeume.find((r) => r.key === S3.raum)) S3.raum = (G.raeume.slice().sort((a, b) => b.flaeche - a.flaeche)[0] || {}).key;
+  v.box.insertAdjacentHTML('beforeend', `<div class="s3-pins"></div><div class="s3-oben-r"><button class="s3-pill" data-akt="s3Einheit">${S3.ft ? 'sq ft' : 'm²'}</button></div><div class="s3-blicke"><button class="s3-pill an" data-akt="s3Blick" data-b="oben">Grundriss</button><button class="s3-pill" data-akt="s3Blick" data-b="schraeg">Schräg</button><button class="s3-pill" data-akt="s3Blick" data-b="ankunft">Ankunft</button></div><div class="s3-rkarte"></div>`);
+  s3Pins(); s3Karte();
+  const vec = new T.Vector3();
+  v.tick = () => { if (v.flug) v.flug(); else ctl.update(); const box = v.box, w = box.clientWidth, h = box.clientHeight;
+    box.querySelectorAll('.s3-pin').forEach((el) => { const r = G.raeume.find((x) => x.key === el.dataset.k); if (!r) return; vec.set(r.mitte[0], 0.4, r.mitte[1]).project(v.cam); const sicht = vec.z < 1 && Math.abs(vec.x) < 1.05 && Math.abs(vec.y) < 1.05; el.style.display = sicht ? '' : 'none'; el.style.transform = `translate(${((vec.x + 1) / 2 * w).toFixed(1)}px,${((1 - vec.y) / 2 * h).toFixed(1)}px) translate(-50%,-100%)`; }); };
+}
+function s3Pins() { const v = S3.v, el = v && v.box.querySelector('.s3-pins'); if (!el) return; el.innerHTML = v.G.raeume.map((r) => `<button class="s3-pin ${r.key === S3.raum ? 'an' : ''}" data-akt="s3Pin" data-k="${r.key}" aria-label="${esc(r.name)}">${r.nr}</button>`).join(''); }
+function s3RaumOeff(G, d, key) { let f = 0, t = 0; G.waende.forEach((w) => { if (w.raumA !== key && w.raumB !== key) return; (d.oeff[w.i] || []).forEach((o) => { const O = S3OEFF[o.typ] || {}; if (O.glas) f++; else if (O.geh) t++; }); }); return { f, t }; }
+function s3Karte() {
+  const v = S3.v, el = v && v.box.querySelector('.s3-rkarte'); if (!el) return; const G = v.G, d = v.d, p = v.p, r = G.raeume.find((x) => x.key === S3.raum) || G.raeume[0]; if (!r) return;
+  const sum = G.raeume.reduce((s, x) => s + x.flaeche, 0), oe = s3RaumOeff(G, d, r.key), nr = String(r.nr).padStart(2, '0');
+  el.innerHTML = `<button class="s3-rk-liste" data-akt="s3RaumListe">${S3.liste ? '× Schließen' : '← Räume'}</button>
+    <div class="s3-rk-meta">${esc(p.name)} · ${G.raeume.length} ${G.raeume.length === 1 ? 'Raum' : 'Räume'} · ${s3Einheit(sum)}</div>
+    ${S3.liste ? `<div class="s3-rk-alle">${G.raeume.map((x) => `<button data-akt="s3Pin" data-k="${x.key}" class="${x.key === r.key ? 'an' : ''}"><span>${String(x.nr).padStart(2, '0')}</span><b>${esc(x.name)}</b><em>${s3Einheit(x.flaeche)}</em></button>`).join('')}</div>`
+    : `<div class="s3-rk-zeile"><span class="s3-rk-nr">${nr}</span><div><button class="s3-rk-name" data-akt="s3Umbenennen">${esc(r.name)} <small>✎</small></button><span class="s3-rk-info">${s3Einheit(r.flaeche)} · ${oe.f} ${oe.f === 1 ? 'Fenster' : 'Fenster'} · ${oe.t} ${oe.t === 1 ? 'Tür' : 'Türen'}${r.nass ? ' · Nassraum' : ''}</span></div></div>`}
+    <div class="s3-rk-knoepfe"><button class="s3-rk-btn hell" data-akt="s3Hinein">Hineinlaufen</button><button class="s3-rk-btn" data-akt="s3RaumGestalten">Gestalten</button></div>`;
+}
+const s3Fliegen = (zielPos, zielBlick, ms, fertig) => { const v = S3.v, T = v.T, a = v.cam.position.clone(), b = new T.Vector3(...zielPos), ta = v.ctl ? v.ctl.target.clone() : new T.Vector3(), tb = new T.Vector3(...zielBlick), t0 = performance.now();
+  v.flug = () => { let k = Math.min(1, (performance.now() - t0) / ms); k = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; v.cam.position.lerpVectors(a, b, k); const t = ta.clone().lerp(tb, k); v.cam.lookAt(t); if (v.ctl) v.ctl.target.copy(t); if (k >= 1) { v.flug = null; if (fertig) fertig(); } }; };
+AKT.s3Pin = (dd) => { const v = S3.v; if (!v || !dd.k) return; S3.raum = dd.k; S3.liste = false; s3Pins(); s3Karte(); const r = v.G.raeume.find((x) => x.key === dd.k); if (!r || !v.ctl) return; const g = Math.max(2.5, Math.sqrt(r.flaeche)); s3Fliegen([r.mitte[0] + g * 0.15, g * 2.1 + 2.5, r.mitte[1] + g * 1.0], [r.mitte[0], 0, r.mitte[1]], 800); };
+AKT.s3RaumListe = () => { S3.liste = !S3.liste; s3Karte(); };
+AKT.s3Einheit = () => { S3.ft = !S3.ft; const b = S3.v && S3.v.box.querySelector('[data-akt="s3Einheit"]'); if (b) b.textContent = S3.ft ? 'sq ft' : 'm²'; s3Karte(); };
+AKT.s3Blick = (dd, el) => { const v = S3.v; if (!v) return; const G = v.G, gr = Math.max(G.B, G.T, 3); v.box.querySelectorAll('[data-akt="s3Blick"]').forEach((b) => b.classList.toggle('an', b === el));
+  if (dd.b === 'oben') s3Fliegen([gr * 0.15, gr * 2.2 + 3, gr * 0.9], [0, 0, 0], 900);
+  else if (dd.b === 'schraeg') s3Fliegen([gr * 1.1, gr * 0.9 + 1.5, gr * 1.3], [0, 0.5, 0], 900);
+  else { /* Ankunft: vor der ersten Tür in einer Außenwand */ let ziel = null; G.waende.forEach((w) => { if (ziel || !w.aussen) return; const o = (v.d.oeff[w.i] || []).find((x) => (S3OEFF[x.typ] || {}).geh); if (!o) return; const s = o.t * w.L, sg = w.innen === 'a' ? -1 : 1; ziel = { x: w.ax + w.ux * s, z: w.az + w.uz * s, nx: w.nx * sg, nz: w.nz * sg }; });
+    if (!ziel) { toast('Noch keine Haustür – in „Gestalten“ eine Außenwand antippen und „＋ Tür“ wählen'); const w = G.waende.find((x) => x.aussen) || G.waende[0]; if (!w) return; const sg = w.innen === 'a' ? -1 : 1; ziel = { x: (w.ax + w.bx) / 2, z: (w.az + w.bz) / 2, nx: w.nx * sg, nz: w.nz * sg }; }
+    s3Fliegen([ziel.x + ziel.nx * 5.5, 1.8, ziel.z + ziel.nz * 5.5], [ziel.x, 1.1, ziel.z], 1100); } };
+AKT.s3Hinein = () => { const v = S3.v; if (!v) return; const r = v.G.raeume.find((x) => x.key === S3.raum) || v.G.raeume[0]; if (!r) return; const [px, pz, yaw] = s3Startpunkt(v.d, r.poly);
+  s3Fliegen([px, 1.6, pz], [px - Math.sin(yaw) * 2, 1.45, pz - Math.cos(yaw) * 2], 1300, () => { S3.pos = { pid: v.p.id, px, pz, yaw }; S3.modus = 'laufen'; render(); }); };
+AKT.s3RaumGestalten = () => { S3.modus = 'oben'; S3.kat = null; S3.blatt = { art: 'boden', raum: S3.raum }; render(); setTimeout(s3BlattZeigen, 60); };
+AKT.s3Umbenennen = () => { S3.blatt = { art: 'name' }; s3BlattZeigen(); };
+AKT.s3Name = (dd) => { const d = s3D(); (d.raumNamen = d.raumNamen || {})[S3.raum] = dd.n; S3.blatt = null; s3BlattZeigen(); speichern(); if (S3.v) { S3.v.G = s3Geo(d); s3Pins(); s3Karte(); } s3Info(s3P()); };
+EIN.s3NameFrei = (val) => { S3.nameFrei = val; };
+AKT.s3NameOk = () => { if (S3.nameFrei && S3.nameFrei.trim()) AKT.s3Name({ n: S3.nameFrei.trim().slice(0, 40) }); };
+/* Namens-Blatt in das Gestalten-Blatt einhängen */
+const s3BlattZeigenAlt = s3BlattZeigen;
+s3BlattZeigen = function () { const B = S3.blatt, el = document.getElementById('s3-blatt');
+  if (!B || B.art !== 'name' || !el) return s3BlattZeigenAlt();
+  const G = s3Geo(s3D()), r = G.raeume.find((x) => x.key === S3.raum); S3.nameFrei = r ? r.name : '';
+  el.innerHTML = `<div class="s3-griff"></div><div class="s3-kopf"><b>Raum ${r ? r.nr : ''} benennen</b><button class="x" data-akt="s3Zu" aria-label="Schließen">×</button></div>
+    <div class="s3-kats" style="flex-wrap:wrap">${S3NAMEN.map((n) => `<button class="chip ${r && r.name === n ? 'an' : ''}" data-akt="s3Name" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+    <div class="zeile"><label class="feld" style="flex:1">Eigener Name<input value="${esc(S3.nameFrei)}" maxlength="40" data-ein="s3NameFrei" data-sofort="1"></label><button class="btn" data-akt="s3NameOk">OK</button></div>
+    <p class="klein grau">Bad, WC, Küche und Hauswirtschaft gelten als Nassraum – die App warnt dann bei ungeeigneten Materialien.</p>`;
+  el.classList.add('an'); };
+
+const s3Glueh = (T, c) => new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(S3.hq ? 3.2 : 1), toneMapped: false });
+/* ---------- Realistische Darstellung: Umgebungsverdeckung (SSAO), Lichtschein (Bloom), Filmlook ---------- */
+let S3_NB = null;
+function s3LadeRealistisch() { if (window.THREE && window.THREE.SSAOPass) return Promise.resolve(); if (S3_NB) return S3_NB; S3_NB = new Promise((ok, f) => { const s = document.createElement('script'); s.src = 'js/vendor/nachbearbeitung.min.js'; s.onload = ok; s.onerror = () => { S3_NB = null; f(); }; document.head.appendChild(s); }); return S3_NB; }
+try { S3.hq = localStorage.getItem('j4d-s3-hq') !== '0'; } catch (e) { S3.hq = true; }
+const S3_FINISH = { uniforms: { tDiffuse: { value: null }, belichtung: { value: 0.9 }, vignette: { value: 0.35 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float belichtung; uniform float vignette; varying vec2 vUv;
+  vec3 rrt(vec3 v){ vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
+  vec3 aces(vec3 c){ const mat3 I = mat3(vec3(0.59719,0.07600,0.02840), vec3(0.35458,0.90834,0.13383), vec3(0.04823,0.01566,0.83777)); const mat3 O = mat3(vec3(1.60475,-0.10208,-0.00327), vec3(-0.53108,1.10813,-0.07276), vec3(-0.07367,-0.00605,1.07602)); c *= belichtung / 0.6; c = I * c; c = rrt(c); c = O * c; return clamp(c, 0.0, 1.0); }
+  vec3 srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
+  void main(){ vec4 t = texture2D(tDiffuse, vUv); vec3 c = srgb(aces(t.rgb)); float d = distance(vUv, vec2(0.5)); c *= 1.0 - vignette * smoothstep(0.35, 0.85, d); gl_FragColor = vec4(c, 1.0); }` };
+function s3Composer(v) {
+  const T = v.T; if (!S3.hq || !T.EffectComposer || !T.SSAOPass) return;
+  const w = v.box.clientWidth || 360, h = v.box.clientHeight || 420;
+  try {
+    v.cam.far = 90; v.cam.updateProjectionMatrix();
+    const c = new T.EffectComposer(v.r); c.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1)); c.setSize(w, h);
+    const ao = new T.SSAOPass(v.sc, v.cam, w, h); ao.kernelRadius = S3.modus === 'laufen' ? 0.45 : 0.6; ao.minDistance = 0.0004; ao.maxDistance = 0.025; c.addPass(ao);
+    const nacht = S3.modus === 'praes' || S3.abend;
+    c.addPass(new T.UnrealBloomPass(new T.Vector2(w, h), nacht ? 0.9 : 0.35, 0.4, nacht ? 1.1 : 1.4));
+    const fin = new T.ShaderPass(S3_FINISH); fin.uniforms.belichtung.value = nacht ? 0.95 : 0.78; c.addPass(fin);
+    v.composer = c; v.r.toneMapping = T.NoToneMapping; v.sc.traverse((o) => { [].concat(o.material || []).forEach((m) => { m.needsUpdate = true; }); });
+  } catch (e) { v.composer = null; v.r.toneMapping = T.ACESFilmicToneMapping; }
+}
+AKT.s3Qualitaet = () => { S3.hq = !S3.hq; try { localStorage.setItem('j4d-s3-hq', S3.hq ? '1' : '0'); } catch (e) {} toast(S3.hq ? 'Realistisch: weiche Schatten in Ecken, Lichtschein, Filmlook' : 'Schnell: für ältere Handys'); render(); };
+
+/* ---------- Realistisches KI-Foto (wie im Reel mit Higgsfield): heute teilen/kopieren, später automatisch über den Joum-Server ---------- */
+const S3EN = { farbe: 'matte painted', zweifarbig: 'two-tone color-blocked paint', kalk: 'limewash plaster', lehm: 'clay plaster', stucco: 'Venetian polished plaster', mikro: 'microcement', beton: 'exposed concrete with tie holes', lamellen: 'wooden acoustic slat panels on black felt', hexfilz: 'hexagon felt acoustic tiles', filzquadrat: 'grooved acoustic felt panels', spaltholz: 'reclaimed split-wood cladding', nutfeder: 'vertical tongue-and-groove wood boards', fluted: 'fluted wood panels', welle: '3D wave plaster panels', diamant: '3D pyramid wall panels', kassette: 'English wainscoting with panel moulding up to 90 cm', boiserie: 'French boiserie wall moulding', ziegel: 'brick slips', naturstein: 'natural stone cladding', metro: 'beveled subway tiles', zellige: 'handmade zellige tiles', wandfliese: 'large 30x60 wall tiles', marmor: 'marble', glasbaustein: 'glass blocks', moos: 'preserved moss wall', t_streifen: 'striped wallpaper', t_damast: 'damask wallpaper', t_botanisch: 'botanical wallpaper', t_artdeco: 'art deco fan wallpaper', dielen: 'wide plank wood flooring', landhaus: 'long wide oak planks', fischgraet: 'herringbone parquet', chevron: 'chevron parquet', tafel: 'Versailles panel parquet', f6060: '60x60 porcelain tiles', f12060: 'large-format 120x60 porcelain tiles', sechseck: 'hexagon tiles', mosaik: 'mosaic tiles', schach: 'checkerboard tiles', zement: 'patterned encaustic cement tiles', travertin: 'travertine in Roman pattern', cotto: 'terracotta cotto tiles', terrazzo: 'terrazzo', mikroboden: 'seamless microcement', epoxid: 'seamless poured resin floor', kork: 'cork flooring', linoleum: 'linoleum', teppich: 'sisal carpet', holzdecke: 'wood panel ceiling', balken: 'exposed timber beams', stuck: 'crown moulding' };
+function s3Prompt(d, G) {
+  const en = (sp) => (S3EN[sp.m] || 'painted') + ' (' + (sp.f || '') + ')';
+  const r = G.raeume.find((x) => x.key === S3.raum) || G.raeume[0];
+  const wand = r ? G.waende.filter((w) => w.raumA === r.key || w.raumB === r.key).map((w) => en(s3Seite(d, w.i, w.raumA === r.key ? 'a' : 'b'))) : G.waende.map((w) => en(s3Seite(d, w.i, w.innen)));
+  const moebel = (d.moebel || []).map((m) => m.n).slice(0, 12).join(', ');
+  const blick = S3.modus === 'praes' ? `Aerial cutaway view from above of a ${G.raeume.length}-room home, roof removed, at night, warm interior lighting, dark landscaped garden with path lights, cinematic real-estate presentation` : S3.modus === 'laufen' ? `Eye-level interior photograph (1.6 m camera height) of the ${r ? r.name : 'room'}` : 'Architectural interior photograph from above at an angle';
+  return `Photorealistic architectural visualization. ${blick}. Floor: ${en((r && d.bodenR && d.bodenR[r.key]) || d.boden)}. Walls: ${[...new Set(wand)].join('; ')}. Ceiling: ${en(d.decke)}, lighting: ${({ pendel: 'pendant lamp', spots: 'recessed spotlights', led: 'indirect LED cove light', keine: 'daylight only' })[d.decke.lampe] || 'pendant lamp'}. ${moebel ? 'Furniture: ' + moebel + '.' : ''} Keep the exact layout, proportions, camera angle, wall positions, doors and windows from the reference image. Realistic materials with fine texture, soft global illumination, natural shadows, high detail, 35 mm lens, no people, no text, no watermark.`;
+}
+AKT.s3KiFoto = () => { const v = S3.v; if (!v) return info('3D lädt noch.'); let bild = '';
+  try { if (v.composer) v.composer.render(); else v.r.render(v.sc, v.cam); bild = v.r.domElement.toDataURL('image/jpeg', 0.9); } catch (e) {}
+  S3.ki = { bild, text: s3Prompt(v.d, v.G) }; S3.blatt = { art: 'ki' }; s3BlattZeigen(); };
+const s3BlattZeigenKi = s3BlattZeigen;
+s3BlattZeigen = function () { const B = S3.blatt, el = document.getElementById('s3-blatt'); if (!B || B.art !== 'ki' || !el || !S3.ki) return s3BlattZeigenKi();
+  el.innerHTML = `<div class="s3-griff"></div><div class="s3-kopf"><b>Realistisches KI-Foto</b><button class="x" data-akt="s3Zu" aria-label="Schließen">×</button></div>
+    ${S3.ki.bild ? `<img class="s3-ki-bild" alt="Aktuelle Ansicht" src="${S3.ki.bild}">` : ''}
+    <p class="klein">So entsteht der Look aus dem Reel: Diese Ansicht ist die <b>Vorlage</b> (Grundriss, Blickwinkel, Maße), eine Bild-KI macht daraus ein fotoreales Bild – mit Video-KI auch eine Kamerafahrt.</p>
+    <div class="zeile wrap"><button class="btn" data-akt="s3KiTeilen">Bild + Beschreibung teilen</button><button class="btn hell" data-akt="s3KiKopieren">Beschreibung kopieren</button><a class="btn hell" download="joum-ansicht.jpg" href="${S3.ki.bild}">Bild speichern</a></div>
+    <details class="klein" style="margin-top:8px"><summary>Beschreibung für die KI (Englisch)</summary><p class="grau">${esc(S3.ki.text)}</p></details>
+    <p class="klein grau">Heute: in eine KI-App deiner Wahl teilen (z. B. Higgsfield, Bild als Referenz + Text einfügen). Mit dem Joum-Server macht die App das später automatisch im Abo – ohne fremdes Konto.</p>`;
+  el.classList.add('an'); };
+AKT.s3KiKopieren = () => { try { navigator.clipboard.writeText(S3.ki.text).then(() => toast('Beschreibung kopiert')); } catch (e) { info(S3.ki.text); } };
+AKT.s3KiTeilen = async () => { const k = S3.ki; if (!k) return; try { const blob = await (await fetch(k.bild)).blob(), datei = new File([blob], 'joum-ansicht.jpg', { type: 'image/jpeg' });
+    if (navigator.canShare && navigator.canShare({ files: [datei] })) { await navigator.share({ files: [datei], text: k.text, title: 'Joum 4D – Vorlage für KI-Foto' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  AKT.s3KiKopieren(); toast('Teilen geht hier nicht – Beschreibung kopiert, Bild über „Bild speichern“'); };
+HILFE.s3KiFoto = 'Macht aus der aktuellen 3D-Ansicht eine Vorlage für ein fotorealistisches KI-Bild – wie im Reel (Claude + Higgsfield).';
+HILFE.s3Qualitaet = 'Realistisch: weiche Schatten in Ecken und unter Möbeln, Leuchten mit Lichtschein, Kino-Farblook. Auf älteren Handys „Schnell“ wählen.';

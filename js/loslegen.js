@@ -368,7 +368,7 @@ function skizzeMalen(cv) {
   for (let i = 0; i <= 18; i++) { c.beginPath(); c.moveTo(i * R, 0); c.lineTo(i * R, cv.height); c.stroke(); c.beginPath(); c.moveTo(0, i * R); c.lineTo(W, i * R); c.stroke(); }
   const LL = skLinien().map(({ s }) => [s[0][0], s[0][1], s[1][0], s[1][1]]);
   const kpx = skMassstab(skLinien().map(({ i, s }) => [s[0][0], s[0][1], s[1][0], s[1][1], (SK.masse || {})[i] || 0]), 50) / 100;
-  skSchleifen(LL).forEach((poly) => { c.fillStyle = 'rgba(47,111,208,.12)'; c.beginPath(); poly.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); const [mx, my] = skMitte(poly); c.font = 'bold 28px system-ui,sans-serif'; c.fillStyle = '#2f6fd0'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(zahl(Math.round(skFlaeche(poly) * kpx * kpx * 10) / 10) + ' m²', mx, my); });
+  skSchleifen(LL).forEach((poly, rn, alleR) => { c.fillStyle = 'rgba(47,111,208,.12)'; c.beginPath(); poly.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); const [mx, my] = skMitte(poly); c.font = 'bold 28px system-ui,sans-serif'; c.fillStyle = '#2f6fd0'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText((alleR.length > 1 ? (rn + 1) + ' · ' : '') + zahl(Math.round(skFlaeche(poly) * kpx * kpx * 10) / 10) + ' m²', mx, my); });
   c.strokeStyle = '#111'; c.lineWidth = 6; c.lineCap = 'round'; c.lineJoin = 'round';
   SK.striche.forEach((s, i) => { c.strokeStyle = SK.modus === 'messen' && SK.sel === i ? '#f28c28' : '#111'; c.beginPath(); s.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); });
   /* Endpunkte: offen (orange) / verbunden (dunkel) – wie SketchUp-Konturen */
