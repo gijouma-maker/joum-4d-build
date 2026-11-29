@@ -126,7 +126,7 @@ AKT.skMasseUebernehmen = (d) => {
   const senk = l.filter(({ s }) => Math.abs(s[1][1] - s[0][1]) >= Math.abs(s[1][0] - s[0][0])).map(({ i }) => M[i]).filter(Boolean);
   if (!waag.length || !senk.length) { info('Bitte mindestens eine waagerechte und eine senkrechte Wand messen.'); return; }
   const breite = Math.max(...waag), tiefe = Math.max(...senk);
-  aendern(() => { const p = projekt(d.id); p.breite = breite; p.tiefe = tiefe; p.gemessen = true; p.skizzeMasse = l.map(({ i, s }) => ({ s, cm: M[i] || null })); if (typeof losMasseAnpassen === 'function') losMasseAnpassen(p); }, 'Maße aus Skizze übernommen');
+  aendern(() => { const p = projekt(d.id); p.breite = breite; p.tiefe = tiefe; p.gemessen = true; p.skizzeMasse = l.map(({ i, s }) => ({ s, cm: M[i] || null })); if (typeof skLinienDaten === 'function') p.skizzeLinien = skLinienDaten(); if (typeof losMasseAnpassen === 'function') losMasseAnpassen(p); }, 'Maße aus Skizze übernommen');
   toast('Übernommen: ' + zahl(breite / 100) + ' × ' + zahl(tiefe / 100) + ' m');
 };
 window.addEventListener('hashchange', () => { if (!/^#\/skizze\//.test(location.hash)) LASER.ziel = null; setTimeout(laserStatus, 50); });

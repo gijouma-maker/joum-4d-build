@@ -527,3 +527,27 @@ body.ohne-schwebe #mikro-knopf,body.ohne-schwebe #sprech-knopf{display:none}
 /* Wischen: 3D-Ansichten und Pläne lassen senkrechtes Scrollen durch; Drehen = waagerecht, Zoomen = zwei Finger */
 .studio-3d canvas,#haus3d canvas,.w-3d canvas{touch-action:pan-y !important}.w-3d.laufen canvas{touch-action:none !important}
 .skizze-flaeche.scrollen{touch-action:pan-y}
+/* ---------- 3D aus Skizze ---------- */
+.s3-modi{display:flex;gap:6px;overflow-x:auto;margin:4px 0 8px;padding-bottom:2px}.s3-modi .chip{white-space:nowrap}
+.s3-buehne{position:relative;height:min(64vh,560px);border-radius:16px;overflow:hidden;background:#1a1d22}
+.s3-buehne canvas{display:block;touch-action:pan-y !important}.s3-buehne.laufen canvas{touch-action:none !important}
+.s3-tipp{margin:6px 2px 8px}
+.s3-leiste{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}.s3-leiste .btn{padding:10px 6px;font-size:.86em}
+.s3-blatt{position:fixed;left:0;right:0;bottom:0;z-index:60;max-height:58vh;overflow-y:auto;background:var(--karte,#fff);color:inherit;border-radius:18px 18px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.25);padding:6px 14px calc(14px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .22s ease;overscroll-behavior:contain}
+.s3-blatt.an{transform:none}.s3-griff{width:42px;height:5px;border-radius:3px;background:#c9c9c9;margin:4px auto 8px}
+.s3-kopf{display:flex;align-items:center;gap:8px;margin-bottom:6px}.s3-kopf b{flex:1}.s3-kopf .x{font-size:24px;background:none;border:0;color:inherit;width:36px;height:36px}
+.s3-kats{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;flex-wrap:nowrap}.s3-kats .chip{white-space:nowrap}
+.s3-mats{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px;margin:4px 0 8px}
+.s3-mat{border:2px solid transparent;background:none;padding:0;border-radius:12px;color:inherit;text-align:center;font-size:.72em;line-height:1.15}
+.s3-mat img{width:100%;aspect-ratio:1;border-radius:10px;display:block;object-fit:cover;box-shadow:0 1px 3px rgba(0,0,0,.2)}.s3-mat span{display:block;margin-top:3px}
+.s3-mat.an{border-color:#f28c28}
+.s3-farben{display:flex;flex-wrap:wrap;gap:7px;margin:4px 0 8px}
+.s3-farbe{width:32px;height:32px;border-radius:50%;border:2px solid rgba(0,0,0,.15);padding:0;position:relative;display:inline-flex;align-items:center;justify-content:center;font-weight:700;background:#fff;color:#555}
+.s3-farbe.an{outline:3px solid #f28c28;outline-offset:2px}.s3-eigen input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
+.s3-lbl{margin:6px 0 2px}.s3-oeff{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-top:1px solid rgba(0,0,0,.08)}
+.s3-liste{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.s3-zeile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid rgba(0,0,0,.1);background:none;color:inherit}
+.s3-stil{flex-direction:row;align-items:center;gap:10px}.s3-stil>span:last-child{display:flex;flex-direction:column}
+.s3-proben{display:flex;gap:3px;flex:none}.s3-proben img{width:34px;height:34px;border-radius:8px}
+.s3-kosten .zeile,.s3-hinweise p{margin:4px 0}.warn{color:#b35a00}
+.s3-buehne .lauf-pad{right:auto;left:10px}

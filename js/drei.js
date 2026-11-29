@@ -369,6 +369,7 @@
     } else if (is(/Spiegelschrank|^Spiegel/)) { /* nichts */ }
   }
   window.J4D_ANZIEHEN = anziehen;
+  window.J4D_MODELL = modell;
 
   /* Tür an der linken Wand (Mitte); im Bad mit Lüftungsgitter */
   function tuerGruppe(p, B) {
