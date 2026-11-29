@@ -152,6 +152,7 @@ const S3STILE = [
   { id: 'dunkel', n: 'Modern dunkel', info: 'Kannelur Nussbaum, anthrazit, Großformat-Fliese, LED indirekt.', wand: { m: 'farbe', f: '#3b3d40' }, akzent: { m: 'fluted', f: '#5b3a26' }, boden: { m: 'f12060', f: '#4a4a4a' }, decke: { m: 'farbe', f: '#2e2f31', lampe: 'led' } },
   { id: 'natur', n: 'Natur & Bio', info: 'Lehmputz, Kork, Holzdecke, Mooswand.', wand: { m: 'lehm', f: '#c8a888' }, akzent: { m: 'moos', f: '#4f6b32' }, boden: { m: 'kork', f: '#b07a4a' }, decke: { m: 'holzdecke', f: '#d8bb8f', lampe: 'pendel' } },
   { id: 'retro', n: '70er Retro', info: 'Senf und Mokka, Terrazzo, Wellen-Paneele.', wand: { m: 'farbe', f: '#efe0bf' }, akzent: { m: 'welle', f: '#c99a2e' }, boden: { m: 'terrazzo', f: '#e8e4dc' }, decke: { m: 'farbe', f: '#f4f1ea', lampe: 'spots' } },
+  { id: 'minimal', n: 'Minimal Space', info: 'Hellgrau und Warmweiß, große helle Fliese, Lichtvoute mit warmem LED-Band – ruhig, aufgeräumt, wie im Reel.', wand: { m: 'farbe', f: '#e9e6e1' }, akzent: { m: 'mikro', f: '#cfcac2' }, boden: { m: 'f12060', f: '#e4e0d9' }, decke: { m: 'farbe', f: '#f6f4f0', lampe: 'led' } },
   { id: 'bad', n: 'Spa-Bad', info: 'Mikrozement, Zellige-Akzent, Großformat – für Nassräume.', wand: { m: 'mikro', f: '#c9c3b8' }, akzent: { m: 'zellige', f: '#3f6b57' }, boden: { m: 'f12060', f: '#c9c8c4' }, decke: { m: 'farbe', f: '#f7f7f5', lampe: 'spots' } }
 ];
 
@@ -348,7 +349,7 @@ function s3Start(p) {
   });
   const ro = () => { const w = box.clientWidth, h = box.clientHeight; if (w && h) { r.setSize(w, h); if (v.composer) v.composer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); } };
   window.addEventListener('resize', ro);
-  const loop = () => { if (!r.domElement.isConnected) { r.dispose(); window.removeEventListener('resize', ro); if (S3.v === v) S3.v = null; return; } if (v.pt) { s3PtSchritt(v); requestAnimationFrame(loop); return; } if (v.tick) v.tick(); if (v.composer) v.composer.render(); else r.render(sc, cam); requestAnimationFrame(loop); };
+  const loop = () => { if (!r.domElement.isConnected) { r.dispose(); window.removeEventListener('resize', ro); if (S3.v === v) S3.v = null; return; } if (v.pt) { s3PtSchritt(v); requestAnimationFrame(loop); return; } if (v.tick) v.tick(); if (v.composer) v.composer.render(); else r.render(sc, cam); if (v.nachBild) v.nachBild(); requestAnimationFrame(loop); };
   loop();
 }
 function s3Mat(spec, L, H, wo) {
@@ -637,7 +638,7 @@ AKT.s3Stil = (dd) => { const s = S3STILE.find((x) => x.id === dd.s), d = s3D(), 
   G.waende.forEach((w) => { (w.aussen ? [w.innen] : ['a', 'b']).forEach((sd) => { Object.assign(s3Seite(d, w.i, sd), { m: s.wand.m, f: s.wand.f, f2: s.wand.f2 }); }); if (w.aussen) Object.assign(s3Seite(d, w.i, w.innen === 'a' ? 'b' : 'a'), { m: 'farbe', f: '#ece6dc' }); });
   if (s.alleAkzent) G.waende.forEach((w) => (w.aussen ? [w.innen] : ['a', 'b']).forEach((sd) => Object.assign(s3Seite(d, w.i, sd), { m: s.akzent.m, f: s.akzent.f, f2: s.akzent.f2 })));
   else if (akz) Object.assign(s3Seite(d, akz.i, akz.innen), { m: s.akzent.m, f: s.akzent.f, f2: s.akzent.f2 });
-  d.boden = Object.assign({}, s.boden); d.bodenR = {}; d.decke = Object.assign({}, s.decke);
+  d.boden = Object.assign({}, s.boden); d.bodenR = {}; d.decke = Object.assign({}, s.decke); d.stilId = s.id;
   if (d.nass && [s.boden.m, s.akzent.m, s.wand.m].some((m) => S3M[m].nass === false)) toast('Hinweis: Nicht alles davon passt in einen Nassraum – siehe Hinweise unten');
   else toast(s.n + ' angewendet'); s3Neu('Stil ' + s.n); };
 /* Möbel */

@@ -19,17 +19,33 @@ async function grDateiLesen(datei) {
     c.width = Math.round(vp.width); c.height = Math.round(vp.height); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
     await page.render({ canvasContext: x, viewport: vp }).promise;
     const tc = await page.getTextContent();
-    texte = tc.items.filter((it) => it.str && it.str.trim()).map((it) => { const m = pdfjs.Util.transform(vp.transform, it.transform); return { s: it.str.trim(), x: m[4] + (it.width || 0) * sk / 2, y: m[5] - Math.abs(m[3]) / 2, h: Math.abs(m[3]) }; });
+    texte = tc.items.filter((it) => it.str && it.str.trim()).map((it) => { const m = pdfjs.Util.transform(vp.transform, it.transform); const hh = Math.abs(m[3]), ww = (it.width || 0) * sk; return { s: it.str.trim(), x: m[4] + ww / 2, y: m[5] - hh / 2, h: hh, box: [m[4], m[5] - hh, m[4] + ww, m[5]] }; });
     // Zeilen wie „Wohnen“ + „24,5 m²“ getrennt? Nachbarn zusammenfassen
   } else {
-    const bmp = await createImageBitmap(datei), sk = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
+    const bmp = await createImageBitmap(datei), sk = Math.min(1, 2600 / Math.max(bmp.width, bmp.height));
     c.width = Math.round(bmp.width * sk); c.height = Math.round(bmp.height * sk); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0, c.width, c.height);
   }
   return { canvas: c, texte, pdf: istPdf };
 }
 
+/* ---------- Vorbereiten: nur den Plan ausschneiden (Screenshot-Ränder, Dark Mode, Statusleiste weg) und auf Arbeitsgröße bringen ---------- */
+function grZuschnitt(canvas) {
+  const W = canvas.width, H = canvas.height, px = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data;
+  const hell = (x, y) => { const i = (y * W + x) * 4; return px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11 > 190; };
+  const lauf = (werte, min) => { let best = [0, werte.length - 1, 0], s = -1, luecke = 0; for (let i = 0; i <= werte.length; i++) { const ok = i < werte.length && werte[i] >= min; if (ok) { if (s < 0) s = i; luecke = 0; } else if (s >= 0) { luecke++; if (luecke > werte.length * 0.03 || i === werte.length) { const e = i - luecke; if (e - s > best[2]) best = [s, e, e - s]; s = -1; luecke = 0; } } } return best; };
+  const zeilen = []; for (let y = 0; y < H; y++) { let n = 0; for (let x = 0; x < W; x += 2) if (hell(x, y)) n++; zeilen.push(n / Math.ceil(W / 2)); }
+  const [y0, y1] = lauf(zeilen, 0.45);
+  const spalten = []; for (let x = 0; x < W; x++) { let n = 0, m = 0; for (let y = y0; y <= y1; y += 2) { m++; if (hell(x, y)) n++; } spalten.push(n / Math.max(1, m)); }
+  const [x0, x1] = lauf(spalten, 0.45);
+  const cw = x1 - x0 + 1, ch = y1 - y0 + 1, ganz = cw * ch > W * H * 0.9 || cw < W * 0.2 || ch < H * 0.1;
+  const sx = ganz ? 0 : x0, sy = ganz ? 0 : y0, sw = ganz ? W : cw, sh = ganz ? H : ch;
+  const sk = Math.min(2.5, 1600 / Math.max(sw, sh)), c = document.createElement('canvas'); c.width = Math.round(sw * sk); c.height = Math.round(sh * sk);
+  const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(canvas, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  return { canvas: c, sx, sy, sk };
+}
+
 /* ---------- Wände finden ---------- */
-function grWaende(canvas) {
+function grWaende(canvas, schliessen) {
   const W = canvas.width, H = canvas.height, px = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data, N = W * H;
   const g = new Uint8Array(N), hist = new Uint32Array(256);
   for (let i = 0; i < N; i++) { const v = (px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11) | 0; g[i] = v; hist[v]++; }
@@ -37,19 +53,21 @@ function grWaende(canvas) {
   let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i]; let sB = 0, wB = 0, best = 0, thr = 110;
   for (let t = 0; t < 256; t++) { wB += hist[t]; if (!wB) continue; const wF = N - wB; if (!wF) break; sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF); if (v > best) { best = v; thr = t; } }
   thr = Math.min(thr, 170);
-  const dunkel = new Uint8Array(N); for (let i = 0; i < N; i++) dunkel[i] = g[i] <= thr ? 1 : 0;
+  let dunkel = new Uint8Array(N); for (let i = 0; i < N; i++) dunkel[i] = g[i] <= thr ? 1 : 0;
   // Schachbrett-Distanz zum hellen Hintergrund (= halbe Strichstärke)
   const dist = (maske) => { const d = new Uint16Array(N), INF = 9999; for (let i = 0; i < N; i++) d[i] = maske[i] ? INF : 0;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (!d[i]) continue; let m = d[i]; if (x > 0) m = Math.min(m, d[i - 1] + 1); if (y > 0) { m = Math.min(m, d[i - W] + 1); if (x > 0) m = Math.min(m, d[i - W - 1] + 1); if (x < W - 1) m = Math.min(m, d[i - W + 1] + 1); } if (x === 0 || y === 0 || x === W - 1 || y === H - 1) m = Math.min(m, 1); d[i] = m; }
     for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { const i = y * W + x; if (!d[i]) continue; let m = d[i]; if (x < W - 1) m = Math.min(m, d[i + 1] + 1); if (y < H - 1) { m = Math.min(m, d[i + W] + 1); if (x < W - 1) m = Math.min(m, d[i + W + 1] + 1); if (x > 0) m = Math.min(m, d[i + W - 1] + 1); } d[i] = m; }
     return d; };
+  // Umriss-Wände (zwei dünne Linien, innen weiß/schraffiert) zu vollen Wänden schließen
+  if (schliessen > 0) { const inv0 = new Uint8Array(N); for (let i = 0; i < N; i++) inv0[i] = dunkel[i] ? 0 : 1; const d0 = dist(inv0), dil = new Uint8Array(N); for (let i = 0; i < N; i++) dil[i] = d0[i] <= schliessen ? 1 : 0; const d1 = dist(dil), zu = new Uint8Array(N); for (let i = 0; i < N; i++) zu[i] = d1[i] > schliessen ? 1 : 0; dunkel = zu; }
   const dt = dist(dunkel);
   // Wandstärke: typische Distanz der „dicken“ Pixel (Text und Möbel-Linien sind dünn)
   const hd = new Uint32Array(64); for (let i = 0; i < N; i++) if (dt[i] >= 2 && dt[i] < 64) hd[dt[i]]++;
   let ges = 0; for (let v = 2; v < 64; v++) ges += hd[v]; if (ges < 50) return { linien: [], dicke: 0, oeff: [] };
   // Kernwert: höchster Wert, den noch ≥ 8 % der dicken Pixel erreichen
   let kern = 2, acc = 0; for (let v = 63; v >= 2; v--) { acc += hd[v]; if (acc >= ges * 0.08) { kern = v; break; } }
-  const r = Math.max(2, Math.round(kern * 0.7)), halb = kern; // Wand = Pixel nahe an einem „Kern“ der Stärke r
+  const r = Math.max(2, Math.round(kern * 0.38)), halb = kern; // Innenwände sind oft nur halb so dick wie Außenwände // Wand = Pixel nahe an einem „Kern“ der Stärke r
   const kernM = new Uint8Array(N); for (let i = 0; i < N; i++) kernM[i] = dt[i] >= r ? 1 : 0;
   // Dilatation der Kerne um r (über Distanz von den Kernpixeln)
   const inv = new Uint8Array(N); for (let i = 0; i < N; i++) inv[i] = kernM[i] ? 0 : 1; const dk = dist(inv);
@@ -62,7 +80,7 @@ function grWaende(canvas) {
       laeufe.forEach(([s0, s1]) => { const t = aktiv.find((x) => !x.ben && Math.min(x.b1, s1) - Math.max(x.b0, s0) > Math.min(x.b1 - x.b0, s1 - s0) * 0.6); if (t) { t.ben = true; t.a1 = a; t.b0 = Math.min(t.b0, s0); t.b1 = Math.max(t.b1, s1); t.sum += (s0 + s1) / 2; t.n++; neuAktiv.push(t); } else neuAktiv.push({ a0: a, a1: a, b0: s0, b1: s1, ben: true, sum: 0, n: 0 }); });
       aktiv.forEach((x) => { if (!x.ben) fertig.push(x); }); aktiv.length = 0; neuAktiv.forEach((x) => { x.ben = false; aktiv.push(x); }); }
     fertig.push(...aktiv);
-    return fertig.filter((x) => x.a1 - x.a0 + 1 >= Math.max(2, dicke * 0.45) && x.a1 - x.a0 + 1 <= dicke * 2.6 && x.b1 - x.b0 >= dicke * 2.5).map((x) => quer ? { o: 'h', c: (x.a0 + x.a1) / 2, s: x.b0, e: x.b1 } : { o: 'v', c: (x.a0 + x.a1) / 2, s: x.b0, e: x.b1 }); };
+    return fertig.filter((x) => x.a1 - x.a0 + 1 >= Math.max(2, dicke * 0.22) && x.a1 - x.a0 + 1 <= dicke * 2.6 && x.b1 - x.b0 >= dicke * 2.5).map((x) => quer ? { o: 'h', c: (x.a0 + x.a1) / 2, s: x.b0, e: x.b1 } : { o: 'v', c: (x.a0 + x.a1) / 2, s: x.b0, e: x.b1 }); };
   let seg = baender(true).concat(baender(false));
   // Gleiche Achse zusammenführen, Lücken (Türen/Fenster) überbrücken und merken
   const tol = dicke * 0.8, brueckeMax = dicke * 14, oeff = [];
@@ -87,7 +105,8 @@ function grOcrLaden() { if (!GR_OCR) GR_OCR = new Promise((ok, f) => { if (windo
 async function grTexteErkennen(canvas, fort) {
   const T = await grOcrLaden(); const basis = new URL('js/vendor/ocr/', location.href).href;
   const w = await T.createWorker('deu', 1, { workerPath: basis + 'worker.min.js', corePath: basis, langPath: basis, gzip: true, workerBlobURL: false, logger: (m) => { if (fort && m.progress != null) fort(m.status, m.progress); } });
-  try { const r = await w.recognize(canvas, {}, { blocks: true }); const worte = []; (r.data.blocks || []).forEach((b) => (b.paragraphs || []).forEach((p) => (p.lines || []).forEach((l) => { const t = (l.text || '').trim(); if (t && l.confidence > 45) worte.push({ s: t, x: (l.bbox.x0 + l.bbox.x1) / 2, y: (l.bbox.y0 + l.bbox.y1) / 2, h: l.bbox.y1 - l.bbox.y0 }); })));
+  try { const r = await w.recognize(canvas, {}, { blocks: true }); const worte = []; (r.data.blocks || []).forEach((b) => (b.paragraphs || []).forEach((p) => (p.lines || []).forEach((l) => { const t = (l.text || '').trim(); if (t && l.confidence > 45) worte.push({ s: t, x: (l.bbox.x0 + l.bbox.x1) / 2, y: (l.bbox.y0 + l.bbox.y1) / 2, h: l.bbox.y1 - l.bbox.y0, zeile: true });
+      (l.words || []).forEach((w) => { const wt = (w.text || '').trim(); if (wt && w.confidence > 55 && /[\p{L}\d]{2}/u.test(wt)) worte.push({ s: wt, x: (w.bbox.x0 + w.bbox.x1) / 2, y: (w.bbox.y0 + w.bbox.y1) / 2, h: w.bbox.y1 - w.bbox.y0, box: [w.bbox.x0, w.bbox.y0, w.bbox.x1, w.bbox.y1], wort: true }); }); })));
     return worte; } finally { try { await w.terminate(); } catch (e) {} }
 }
 
@@ -96,20 +115,35 @@ const GR_NAMEN = [[/wohn|living|séjour|sejour/i, 'Wohnzimmer'], [/ess(en|zimmer
   [/^wc$|gäste-?wc|toilette/i, 'Gäste-WC'], [/bad|dusche|bath|salle de bain/i, 'Bad'], [/flur|diele|gang|eingang|entrée|circulation/i, 'Flur'], [/abstell|ab\.|speis|cellier/i, 'Abstellraum'], [/hwr|hauswirt|wasch|technik/i, 'Hauswirtschaft'], [/ankleide|garderobe/i, 'Ankleide'], [/garage/i, 'Garage'], [/terrasse|balkon|loggia/i, 'Terrasse']];
 function grTexteAuswerten(texte) {
   const flaechen = [], namen = [];
-  texte.forEach((t) => { const m = t.s.replace(/\s+/g, ' ').match(/(\d{1,3}(?:[.,]\d{1,2})?)\s*(m\s?[²2?³]|qm)/i); if (m) flaechen.push({ x: t.x, y: t.y, m2: parseFloat(m[1].replace(',', '.')) });
-    const n = GR_NAMEN.find(([re]) => re.test(t.s)); if (n && t.s.length < 30) namen.push({ x: t.x, y: t.y, n: n[1], roh: t.s }); });
+  texte.forEach((t) => { if (t.wort) { const n0 = GR_NAMEN.find(([re]) => re.test(t.s)); if (n0) namen.push({ x: t.x, y: t.y, n: n0[1], roh: t.s }); return; } const m = t.s.replace(/\s+/g, ' ').match(/(\d{1,3}(?:[.,]\d{1,2})?)\s*(m\s?[²2?³]|qm)/i); if (m) flaechen.push({ x: t.x, y: t.y, m2: parseFloat(m[1].replace(',', '.')) });
+    const n = !t.zeile && GR_NAMEN.find(([re]) => re.test(t.s)); if (n && t.s.length < 30) namen.push({ x: t.x, y: t.y, n: n[1], roh: t.s }); });
   return { flaechen, namen };
 }
 
 /* ---------- Gesamt-Ablauf ---------- */
 async function grErkennen(datei, fort) {
   fort = fort || (() => {});
-  fort('Datei wird gelesen …', 0.05); const { canvas, texte, pdf } = await grDateiLesen(datei);
-  fort('Wände werden gesucht …', 0.3); await new Promise((r) => setTimeout(r, 30));
-  const wa = grWaende(canvas);
-  let tx = texte; if (!tx.length && wa.linien.length) { fort('Texte werden gelesen …', 0.5); try { tx = await grTexteErkennen(canvas, (s, p) => fort('Texte werden gelesen …', 0.5 + p * 0.35)); } catch (e) { tx = []; } }
+  fort('Datei wird gelesen …', 0.05); const { canvas: roh, texte, pdf } = await grDateiLesen(datei);
+  fort('Plan wird ausgeschnitten …', 0.2); await new Promise((r) => setTimeout(r, 30));
+  const zs = grZuschnitt(roh); const canvas = zs.canvas;
+  // PDF-Texte in die neuen Koordinaten umrechnen
+  texte.forEach((t) => { t.x = (t.x - zs.sx) * zs.sk; t.y = (t.y - zs.sy) * zs.sk; t.h *= zs.sk; if (t.box) t.box = [(t.box[0] - zs.sx) * zs.sk, (t.box[1] - zs.sy) * zs.sk, (t.box[2] - zs.sx) * zs.sk, (t.box[3] - zs.sy) * zs.sk]; });
+  let tx = texte;
+  if (!tx.length) { fort('Texte werden gelesen …', 0.25); try { tx = await grTexteErkennen(canvas, (st, p) => fort('Texte werden gelesen …', 0.25 + p * 0.35)); } catch (e) { console.warn(e); tx = []; } }
+  // Beschriftungen für die Wandsuche ausradieren (sonst werden Wörter zu kurzen Wänden)
+  const ohneText = document.createElement('canvas'); ohneText.width = canvas.width; ohneText.height = canvas.height; const ox = ohneText.getContext('2d', { willReadFrequently: true }); ox.drawImage(canvas, 0, 0); ox.fillStyle = '#fff';
+  tx.forEach((t) => { if (t.box && !t.zeile) { const b = t.box, pad = Math.max(2, (b[3] - b[1]) * 0.15); ox.fillRect(b[0] - pad, b[1] - pad, b[2] - b[0] + 2 * pad, b[3] - b[1] + 2 * pad); } });
+  // Mehrere Versuche: volle Wände, Umriss-Wände (schließen), dünne Linien – der Versuch mit den meisten Räumen gewinnt
+  let wa = null, bestWert = -Infinity;
+  for (const [k, r] of [[0, 0], [1, 2], [2, 4], [3, 7], [4, 11], [5, 15]].entries()) {
+    fort('Wände werden gesucht …', 0.62 + k * 0.05); await new Promise((ok) => setTimeout(ok, 20));
+    const v = grWaende(ohneText, r[1]); if (!v.linien.length) continue;
+    const n = skSchleifen(v.linien).filter((p) => grEchterRaum(p, Math.max(canvas.width, canvas.height))).length, wert = n * 100 - v.linien.length * 0.5;
+    if (wert > bestWert) { bestWert = wert; wa = v; }
+  }
+  wa = wa || { linien: [], oeff: [], dicke: 0 };
   fort('Räume werden erkannt …', 0.9);
-  const { flaechen, namen } = grTexteAuswerten(tx), raeume = skSchleifen(wa.linien);
+  const { flaechen, namen } = grTexteAuswerten(tx), raeume = skSchleifen(wa.linien).filter((p) => grEchterRaum(p, Math.max(canvas.width, canvas.height)));
   // Maßstab aus Flächenangaben
   const ks = []; raeume.forEach((poly) => { const f = flaechen.find((q) => grInnen(poly, q.x, q.y)); if (f && f.m2 > 1) ks.push(Math.sqrt(f.m2 * 10000 / skFlaeche(poly))); }); ks.sort((a, b) => a - b);
   const cmPx = ks.length ? ks[Math.floor(ks.length / 2)] : 0;
@@ -117,6 +151,8 @@ async function grErkennen(datei, fort) {
   Object.assign(GR, { bild: canvas, w: canvas.width, h: canvas.height, texte: tx, linien: wa.linien, oeff: wa.oeff, dicke: wa.dicke, cmPx, massQuelle: ks.length ? ks.length + ' Flächenangabe' + (ks.length > 1 ? 'n' : '') : '', raeume, raumNamen, pdf });
   fort('Fertig', 1); return GR;
 }
+// echter Raum? (nicht das schmale Innere einer Umriss-Wand): Fläche/Umfang ≈ halbe kleinere Seite
+function grEchterRaum(p, groesse) { let u = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; u += Math.hypot(b[0] - a[0], b[1] - a[1]); } return u > 0 && 2 * skFlaeche(p) / u >= groesse * 0.02; }
 function grInnen(poly, x, y) { let r = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) r = !r; } return r; }
 
 /* ---------- Übernahme in Projekt (Skizzen-Koordinaten 900 × 900) ---------- */
