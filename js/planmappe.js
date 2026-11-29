@@ -92,13 +92,14 @@ function pmRaumliste(p) {
 route('planmappe', (id) => {
   const p = projekt(id); if (!p) return kopf('Kein Projekt', '', '#/projekte');
   const gr = pmGrundriss(p), heute = new Date().toLocaleDateString('de-DE');
-  const blatt = (nr, titel, inhalt) => `<section class="pm-blatt"><div class="pm-inhalt">${inhalt}</div><div class="pm-fuss"><b>${titel}</b><span>${esc(p.name || 'Projekt')} · ${heute}</span><span>Blatt ${nr}/3 · Joum 4D Build</span></div></section>`;
+  const blatt = (nr, titel, inhalt) => `<section class="pm-blatt"><div class="pm-inhalt">${inhalt}</div><div class="pm-fuss"><b>${titel}</b><span>${esc(p.name || 'Projekt')} · ${heute}</span><span>Blatt ${nr}/4 · Joum 4D Build</span></div></section>`;
   return kopf('Planmappe', p.name, '#/skizze3d/' + id) + `<div class="inhalt pm">
     <div class="zeile wrap pm-knoepfe"><button class="btn" data-akt="pmDrucken">Drucken / als PDF</button><button class="btn hell" data-akt="pmBild" data-id="${id}">Grundriss als Bild teilen</button><a class="btn hell" href="#/skizze3d/${id}">Zurück ins 3D</a></div>
     <p class="klein grau pm-knoepfe">In Code gezeichnet – ohne KI, kostenlos. Möbel und Materialien kommen aus deinem 3D-Modell.</p>
     ${blatt(1, 'Grundriss · möbliert', gr.svg)}
     ${blatt(2, 'Explosions-Axonometrie', pmAxo(p))}
     ${blatt(3, 'Raumliste & Materialien', pmRaumliste(p))}
+    ${typeof heizlastHtml === 'function' ? blatt(4, 'Heizlast-Überschlag', heizlastHtml(p, true)) : ''}
   </div>`;
 });
 AKT.pmDrucken = () => window.print();

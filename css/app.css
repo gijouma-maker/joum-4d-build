@@ -614,3 +614,5 @@ body.s3-vollbild .nav,body.s3-vollbild #mikro-knopf,body.s3-vollbild #sprech-kno
 .pm-fuss{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;border-top:1.5px solid #111;padding:8px 12px;font-size:11px;letter-spacing:.04em}.pm-fuss b{text-transform:uppercase;letter-spacing:.1em}
 .pm-tab{width:100%;border-collapse:collapse;font-size:12px}.pm-tab th,.pm-tab td{border-bottom:1px solid #ddd;padding:6px 4px;text-align:left}.pm-tab th{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#555}
 @media print{body *{visibility:hidden}.pm,.pm *{visibility:visible}.pm{position:absolute;left:0;top:0;width:100%}.pm-knoepfe{display:none !important}.pm-blatt{box-shadow:none;page-break-after:always;border:1px solid #ccc}}
+.hl-gross{display:flex;flex-direction:column;padding:12px 14px;border-radius:14px;background:#efeaff;color:#2a1f6b;margin:8px 0}.hl-gross span{font-size:12px;font-weight:600}.hl-gross b{font-size:34px;line-height:1.1}.hl-gross em{font-style:normal;font-size:12px}
+.hl-tab td b{white-space:nowrap}

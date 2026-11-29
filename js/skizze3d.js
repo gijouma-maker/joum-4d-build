@@ -282,6 +282,7 @@ route('skizze3d', (id) => {
         <button class="s3-pill2" data-akt="s3Foto">Foto</button>
         <button class="s3-pill2 ${S3.abend ? 'an' : ''}" data-akt="s3Abend">${S3.abend ? 'Abend' : 'Tag'}</button>
         <button class="s3-pill2" data-akt="s3Plaene">Pläne</button>
+        <button class="s3-pill2" data-akt="s3Heizlast">Heizlast</button>
         <button class="s3-pill2" data-akt="s3Kosten">Kosten</button>
         <button class="s3-pill2" data-akt="s3Raum" data-id="${id}">Raum & Maße</button>
         <button class="s3-pill2 ${S3.hq ? 'an' : ''}" data-akt="s3Qualitaet">${S3.hq ? 'Realistisch' : 'Schnell'}</button>
