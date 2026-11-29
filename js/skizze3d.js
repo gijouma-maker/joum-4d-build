@@ -166,7 +166,7 @@ const S3OEFF = {
 };
 
 /* ---------- Daten am Projekt ---------- */
-const S3 = { modus: 'praes', raum: null, liste: false, ft: false, sel: null, platz: null, blatt: null, abend: false, kat: null, mkat: null, suche: '', pos: null };
+const S3 = { modus: 'laufen', raum: null, liste: false, ft: false, sel: null, platz: null, blatt: null, abend: false, kat: null, mkat: null, suche: '', pos: null };
 function s3Daten(p) {
   const d = p.sk3d = p.sk3d || {};
   const neu = (p.skizzeLinien || []).map((l) => l.slice());
@@ -258,27 +258,65 @@ function s3Vorschau(id, f, f2) {
 /* ---------- Seite ---------- */
 route('skizze3d', (id) => {
   const p = projekt(id); if (!p) return kopf('Kein Projekt', '', '#/projekte');
-  const d = s3Daten(p), G = s3Geo(d), fl = G.flaechen.reduce((s, f) => s + skFlaeche(f), 0);
-  S3.pid = id;
-  nachRender(() => { lade3D().then(() => s3Start(p)).catch(() => info('3D konnte nicht geladen werden.')); s3Info(p); });
+  const d = s3Daten(p), G = s3Geo(d);
+  S3.pid = id; if (!S3.raum || !G.raeume.find((r) => r.key === S3.raum)) S3.raum = (G.raeume.slice().sort((a, b) => b.flaeche - a.flaeche)[0] || {}).key;
+  if (S3.modus === 'oben') S3.modus = 'laufen';
+  nachRender(() => { document.body.classList.add('s3-vollbild'); lade3D().then(() => s3Start(p)).catch(() => info('3D konnte nicht geladen werden.')); s3Info(p); s3Leiste(); });
   const zurueck = p.skizzeLinien ? '#/skizze/' + id : '#/loslegen/' + id;
-  return kopf('3D aus Skizze', p.name, zurueck) + `<div class="inhalt s3">
-    <div class="s3-modi"><button class="chip ${S3.modus === 'praes' ? 'an' : ''}" data-akt="s3Modus" data-m="praes">Präsentation</button><button class="chip ${S3.modus === 'oben' ? 'an' : ''}" data-akt="s3Modus" data-m="oben">Gestalten</button><button class="chip ${S3.modus === 'laufen' ? 'an' : ''}" data-akt="s3Modus" data-m="laufen">Durchlaufen</button>${S3.modus === 'praes' ? '' : `<button class="chip ${S3.abend ? 'an' : ''}" data-akt="s3Abend">${S3.abend ? 'Abend' : 'Tag'}</button>`}<button class="chip ${S3.hq ? 'an' : ''}" data-akt="s3Qualitaet">${S3.hq ? 'Realistisch' : 'Schnell'}</button><button class="chip" data-akt="s3Raum" data-id="${id}">Raum ${zahl(G.B)} × ${zahl(G.T)} m · ${zahl(Math.round(fl * 10) / 10)} m²</button></div>
-    <div id="s3-buehne" class="s3-buehne ${S3.modus === 'laufen' ? 'laufen' : ''} ${S3.modus === 'praes' ? 'praes' : ''}"><p class="klein grau" style="padding:16px;color:#ccc">3D wird gebaut …</p></div>
-    <p class="klein grau s3-tipp">${S3.modus === 'praes' ? 'Nummer oder Raum antippen = Raum ansehen · „Hineinlaufen“ = direkt im Raum stehen · Raumnamen antippen = umbenennen' : S3.modus === 'laufen' ? 'Wischen = umsehen · Boden antippen = hingehen · Wand oder Möbel antippen = gestalten' : 'Wand, Boden oder Möbel antippen = gestalten · waagerecht wischen = drehen · zwei Finger = zoomen'}${G.offen ? ' · Tipp: Linien in der Skizze zu einem geschlossenen Raum verbinden, dann gibt es Boden und Decke genau in der Form.' : ''}</p>
-    <div class="s3-leiste">
-      <button class="btn s3-ki" data-akt="s3KiFoto">✦ KI-Foto</button>
-      <button class="btn hell" data-akt="s3Stile">✨ Stil-Ideen</button>
-      <button class="btn hell" data-akt="s3MoebelNeu">＋ Möbel</button>
-      <button class="btn hell" data-akt="s3Flaeche" data-a="boden">Boden</button>
-      <button class="btn hell" data-akt="s3AlleWaende">Alle Wände</button>
-      <button class="btn hell" data-akt="s3Flaeche" data-a="decke">Decke & Licht</button>
-      <button class="btn hell" data-akt="s3Raum" data-id="${id}">Raum & Maßstab</button>
+  return `<div class="s3-voll">
+    <div id="s3-buehne" class="s3-buehne ${S3.modus === 'laufen' ? 'laufen' : ''} ${S3.modus === 'praes' ? 'praes' : ''}"><p class="klein" style="padding:16px;color:#ccc">3D wird gebaut …</p></div>
+    <div class="s3-oben-l"><button class="s3-rund" data-akt="s3Raus" data-z="${zurueck}" aria-label="Zurück">‹</button><span class="s3-projekt">${esc(p.name || 'Projekt')}</span></div>
+    <div class="s3-mini" id="s3-mini" aria-label="Grundriss"></div>
+    <div class="s3-hinweis" id="s3-hinweis">${S3.modus === 'laufen' ? 'Wischen = umsehen · Boden antippen = hingehen · Wand/Möbel antippen = ändern' : 'Raum antippen = ansehen · Wand/Boden antippen = ändern'}</div>
+    <div class="s3-unten">
+      <div class="s3-titel" id="s3-titel"></div>
+      <div class="s3-zeile1" id="s3-raeume"></div>
+      <div class="s3-zeile2">
+        <button class="s3-pill2 ${S3.modus === 'laufen' ? 'an' : ''}" data-akt="s3Modus" data-m="laufen">Rundgang</button>
+        <button class="s3-pill2 ${S3.modus === 'praes' ? 'an' : ''}" data-akt="s3Modus" data-m="praes">Schnitt</button>
+        <button class="s3-pill2" data-akt="s3Tour">▶ Tour</button>
+        <button class="s3-pill2" data-akt="s3Aufnahme">● Video</button>
+        <button class="s3-pill2" data-akt="s3Gestalten">Gestalten</button>
+        <button class="s3-pill2" data-akt="s3MoebelNeu">＋ Möbel</button>
+        <button class="s3-pill2" data-akt="s3Stile">Stil-Ideen</button>
+        <button class="s3-pill2" data-akt="s3Foto">Foto</button>
+        <button class="s3-pill2 ${S3.abend ? 'an' : ''}" data-akt="s3Abend">${S3.abend ? 'Abend' : 'Tag'}</button>
+        <button class="s3-pill2" data-akt="s3Plaene">Pläne</button>
+        <button class="s3-pill2" data-akt="s3Kosten">Kosten</button>
+        <button class="s3-pill2" data-akt="s3Raum" data-id="${id}">Raum & Maße</button>
+        <button class="s3-pill2 ${S3.hq ? 'an' : ''}" data-akt="s3Qualitaet">${S3.hq ? 'Realistisch' : 'Schnell'}</button>
+      </div>
     </div>
-    <div id="s3-info"></div>
+    <div id="s3-info" hidden></div>
     <div id="s3-blatt" class="s3-blatt"></div>
   </div>`;
 });
+/* Vollbild verlassen: Navigation wieder zeigen */
+const s3RenderAlt = render;
+render = function () { const r = s3RenderAlt.apply(this, arguments); if (!document.querySelector('.s3-voll')) document.body.classList.remove('s3-vollbild'); return r; };
+window.addEventListener('hashchange', () => { if (!/^#\/skizze3d\//.test(location.hash)) document.body.classList.remove('s3-vollbild'); });
+AKT.s3Raus = (dd) => { document.body.classList.remove('s3-vollbild'); S3.tour = null; if (S3.aufnahme) try { S3.aufnahme.stop(); } catch (e) {} geh(dd.z || '#/projekte'); };
+/* Raumleiste, Titel, Mini-Grundriss */
+function s3Leiste() {
+  const p = projekt(S3.pid); if (!p) return; const d = s3Daten(p), G = (S3.v && S3.v.G) || s3Geo(d), r = G.raeume.find((x) => x.key === S3.raum) || G.raeume[0];
+  const zr = document.getElementById('s3-raeume');
+  if (zr) zr.innerHTML = G.raeume.map((x) => `<button class="s3-raumchip ${r && x.key === r.key ? 'an' : ''}" data-akt="s3RaumChip" data-k="${x.key}">${esc(x.name)}</button>`).join('');
+  const zt = document.getElementById('s3-titel');
+  if (zt && r) { const boden = S3M[((d.bodenR && d.bodenR[r.key]) || d.boden).m], w = G.waende.find((x) => x.raumA === r.key || x.raumB === r.key), wand = w ? S3M[s3Seite(d, w.i, w.raumA === r.key ? 'a' : 'b').m] : null, licht = { pendel: 'Pendelleuchte', spots: 'Spots', led: 'LED indirekt', keine: 'Tageslicht' }[d.decke.lampe] || '';
+    zt.innerHTML = `<span class="s3-titel-klein">Erdgeschoss · Raum ${String(r.nr).padStart(2, '0')} · ${s3Einheit(r.flaeche)}</span><button class="s3-titel-gross" data-akt="s3Umbenennen">${esc(r.name)}</button><span class="s3-titel-sub">${[boden && boden.n, wand && wand.n, licht].filter(Boolean).map(esc).join(' · ')}</span>`; }
+  s3Mini();
+}
+function s3Mini() {
+  const el = document.getElementById('s3-mini'), p = projekt(S3.pid); if (!el || !p) return; const G = (S3.v && S3.v.G) || s3Geo(s3Daten(p));
+  let x1 = 1e9, x2 = -1e9, z1 = 1e9, z2 = -1e9; G.raeume.forEach((r) => r.poly.forEach(([x, z]) => { x1 = Math.min(x1, x); x2 = Math.max(x2, x); z1 = Math.min(z1, z); z2 = Math.max(z2, z); }));
+  if (!isFinite(x1)) { el.innerHTML = ''; return; } const W = 120, H = 84, k = Math.min((W - 10) / (x2 - x1 || 1), (H - 10) / (z2 - z1 || 1)), X = (x) => 5 + (x - x1) * k + ((W - 10) - (x2 - x1) * k) / 2, Z = (z) => 5 + (z - z1) * k + ((H - 10) - (z2 - z1) * k) / 2;
+  const pos = S3.modus === 'laufen' && S3.v && S3.v.blick ? S3.v.blick() : null;
+  el.innerHTML = `<span>Grundriss</span><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${G.raeume.map((r) => `<polygon data-akt="s3RaumChip" data-k="${r.key}" points="${r.poly.map(([x, z]) => X(x).toFixed(1) + ',' + Z(z).toFixed(1)).join(' ')}" class="${r.key === S3.raum ? 'an' : ''}"/>`).join('')}${pos ? `<g transform="translate(${X(pos.px).toFixed(1)},${Z(pos.pz).toFixed(1)}) rotate(${(-pos.yaw * 180 / Math.PI).toFixed(0)})"><path d="M0,0 L-7,-12 A14,14 0 0 1 7,-12 Z" fill="rgba(242,140,40,.45)"/><circle r="3" fill="#f28c28" stroke="#fff" stroke-width="1"/></g>` : ''}</svg>`;
+}
+AKT.s3RaumChip = (dd) => { const v = S3.v; S3.raum = dd.k; S3.tour = null; s3Leiste(); if (!v) return; const r = v.G.raeume.find((x) => x.key === dd.k); if (!r) return;
+  if (S3.modus === 'laufen' && v.fahre) { const [px, pz, yaw] = s3Startpunkt(v.d, r.poly); v.fahre(px, pz, yaw, 1100); } else AKT.s3Pin({ k: dd.k }); };
+AKT.s3Gestalten = () => { S3.kat = null; S3.blatt = { art: 'gestalten' }; s3BlattZeigen(); };
+AKT.s3Kosten = () => { S3.blatt = { art: 'kosten' }; s3BlattZeigen(); };
 HILFE.s3Stile = 'Fertige Kombinationen wie von Innenarchitekten: ein Tipp gestaltet Boden, Wände, Akzentwand und Decke.';
 
 /* ---------- 3D bauen ---------- */
@@ -293,6 +331,9 @@ function s3Start(p) {
   try { if (T.RoomEnvironment) { const pm = new T.PMREMGenerator(r); v.env = pm.fromScene(new T.RoomEnvironment(), 0.04).texture; } } catch (e) {}
   s3Welt();
   if (S3.modus === 'laufen') s3Laufen(); else if (S3.modus === 'praes') s3Praes(); else s3Oben();
+  s3HdrStart(v);
+  if (S3.tourNachStart) { S3.tourNachStart = false; setTimeout(() => AKT.s3Tour({}), 600); }
+  if (S3.aufnahmeNachStart) { S3.aufnahmeNachStart = false; setTimeout(() => AKT.s3Aufnahme({}), 900); }
   if (S3.hq) s3LadeRealistisch().then(() => { if (S3.v === v) s3Composer(v); }).catch(() => {});
   /* Antippen */
   let down = null; const ray = new T.Raycaster();
@@ -304,7 +345,7 @@ function s3Start(p) {
   });
   const ro = () => { const w = box.clientWidth, h = box.clientHeight; if (w && h) { r.setSize(w, h); if (v.composer) v.composer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); } };
   window.addEventListener('resize', ro);
-  const loop = () => { if (!r.domElement.isConnected) { r.dispose(); window.removeEventListener('resize', ro); if (S3.v === v) S3.v = null; return; } if (v.tick) v.tick(); if (v.composer) v.composer.render(); else r.render(sc, cam); requestAnimationFrame(loop); };
+  const loop = () => { if (!r.domElement.isConnected) { r.dispose(); window.removeEventListener('resize', ro); if (S3.v === v) S3.v = null; return; } if (v.pt) { s3PtSchritt(v); requestAnimationFrame(loop); return; } if (v.tick) v.tick(); if (v.composer) v.composer.render(); else r.render(sc, cam); requestAnimationFrame(loop); };
   loop();
 }
 function s3Mat(spec, L, H, wo) {
@@ -332,7 +373,7 @@ function s3WeltBauen(v, praes) {
   sc.background = new T.Color(praes ? '#07090d' : S3.abend ? '#0e1626' : (S3.modus === 'laufen' ? '#cfe1ef' : '#1a1d22'));
   sc.environment = S3.abend ? null : v.env || null;
   const hemi = new T.HemisphereLight(0xfff4e6, 0xb9a58f, S3.abend ? 0.1 : (S3.hq ? 0.38 : 0.55)); welt.add(hemi); welt.add(new T.AmbientLight(0xffffff, S3.abend ? 0.03 : (S3.hq ? 0.07 : 0.18)));
-  const so = new T.DirectionalLight(0xffeccc, S3.abend ? 0.03 : (S3.hq ? 1.25 : 0.7)); so.position.set(gr * 0.6, gr * 1.4 + 4, gr * 0.9); so.castShadow = true; so.shadow.mapSize.set(2048, 2048); Object.assign(so.shadow.camera, { left: -gr, right: gr, top: gr, bottom: -gr, near: 0.5, far: gr * 4 + 10 }); so.shadow.bias = -0.0005; welt.add(so);
+  const so = new T.DirectionalLight(0xffeccc, S3.abend ? 0.03 : (S3.hq ? 0.95 : 0.7)); so.position.set(gr * 0.6, gr * 1.4 + 4, gr * 0.9); so.castShadow = true; so.shadow.mapSize.set(2048, 2048); Object.assign(so.shadow.camera, { left: -gr, right: gr, top: gr, bottom: -gr, near: 0.5, far: gr * 4 + 10 }); so.shadow.bias = -0.0005; welt.add(so);
   const M = (c, o) => new T.MeshStandardMaterial(Object.assign({ color: new T.Color(c), roughness: 0.85, envMapIntensity: S3.abend ? 0.05 : 0.3 }, o || {}));
   const box = (w, h, dd, m, x, y, z, ud) => { const me = new T.Mesh(new T.BoxGeometry(w, h, dd), m.isMaterial || Array.isArray(m) ? m : M(m)); me.position.set(x, y, z); me.castShadow = me.receiveShadow = true; if (ud) { me.userData = ud; v.pick.push(me); } welt.add(me); return me; };
   /* Gelände */
@@ -399,6 +440,7 @@ function s3WeltBauen(v, praes) {
     if (lampen === 'led') { const pl = new T.PointLight(0xffd9a0, warm * 0.8, 10, 1.4); pl.position.set(mx, H - 0.2, mz); welt.add(pl); }
   });
   v.decke.forEach((o) => { o.visible = S3.modus === 'laufen'; });
+  s3Umgebung(v);
   /* Möbel */
   d.moebel.forEach((m) => {
     let g; try { g = window.J4D_MODELL ? window.J4D_MODELL({ n: m.n, g: m.g, w: m.w, d: m.d, h: m.h, deko: S3.deko === false ? 0 : 2 }, m.f || (m.g === 'Möbel' ? '#9db8d9' : '#c9c3b8'), '#7a9ab8') : null; } catch (e) { g = null; }
@@ -460,11 +502,24 @@ function s3Laufen() {
   el.addEventListener('pointermove', (e) => { if (!zieh) return; yaw = zieh.yaw + (e.clientX - zieh.x) * 0.006; pitch = Math.max(-0.9, Math.min(0.7, zieh.pitch + (e.clientY - zieh.y) * 0.004)); });
   el.addEventListener('pointerup', () => { zieh = null; merk(); });
   v.gehZu = (zx, zz) => { if (s3Kreuzt(px, pz, zx, zz)) { toast('Da ist eine Wand dazwischen – geh durch die Tür'); return; } const sx = px, sz = pz, t0 = performance.now(); const an = () => { const k = Math.min(1, (performance.now() - t0) / 600); px = sx + (zx - sx) * k; pz = sz + (zz - sz) * k; if (k < 1) requestAnimationFrame(an); else merk(); }; an(); };
-  v.tick = () => { cam.position.set(px, 1.6, pz); cam.rotation.order = 'YXZ'; cam.rotation.y = yaw; cam.rotation.x = pitch; };
+  v.fahre = (zx, zz, zy, ms, fertig) => { const sx = px, sz = pz, sy = yaw, t0 = performance.now(); let dy = zy - sy; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); v.anim = () => { let k = Math.min(1, (performance.now() - t0) / ms); k = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; px = sx + (zx - sx) * k; pz = sz + (zz - sz) * k; yaw = sy + dy * k; pitch = pitch * 0.9 - 0.012; if (k >= 1) { v.anim = null; merk(); if (fertig) fertig(); } }; };
+  v.drehe = (um, ms, fertig) => { const sy = yaw, t0 = performance.now(); v.anim = () => { const k = Math.min(1, (performance.now() - t0) / ms); yaw = sy + um * k; if (k >= 1) { v.anim = null; merk(); if (fertig) fertig(); } }; };
+  let lt = 0;
+  v.tick = () => { if (v.anim) v.anim(); cam.position.set(px, 1.6, pz); cam.rotation.order = 'YXZ'; cam.rotation.y = yaw; cam.rotation.x = pitch;
+    const now = performance.now(); if (now - lt > 350) { lt = now; const r = v.G.raeume.find((x) => s3Innen(x.poly, px, pz)); if (r && r.key !== S3.raum) { S3.raum = r.key; s3Leiste(); } else s3Mini(); } };
 }
+/* Tour: fährt nacheinander durch alle Räume und schaut sich um – auch für die Video-Aufnahme */
+AKT.s3Tour = (dd, el, fertig) => { const v = S3.v; if (!v) return;
+  if (S3.modus !== 'laufen') { S3.modus = 'laufen'; S3.tourNachStart = true; render(); return; }
+  const liste = v.G.raeume.slice(); let i = 0; S3.tour = { aktiv: true }; toast('Tour startet – antippen zum Anhalten');
+  const naechster = () => { if (!S3.tour || !S3.v || S3.v !== v) return; if (i >= liste.length) { S3.tour = null; toast('Tour fertig'); if (fertig) fertig(); return; } const r = liste[i++]; S3.raum = r.key; s3Leiste();
+    const [px, pz, yaw] = s3Startpunkt(v.d, r.poly); v.fahre(px, pz, yaw + 0.6, 1600, () => v.drehe(-1.2, 3200, naechster)); };
+  naechster(); };
+
 
 /* ---------- Antippen ---------- */
 function s3Tippen(hit) {
+  if (S3.tour && !S3.aufnahme) { S3.tour = null; if (S3.v) S3.v.anim = null; toast('Tour angehalten'); return; }
   let o = hit.object; while (o && !o.userData.art && o.parent) o = o.parent; const u = o.userData || {}, v = S3.v, d = v.d;
   if (S3.platz && (u.art === 'boden' || u.art === 'aussen')) { const m = d.moebel.find((x) => x.id === S3.platz); if (m) { m.x = Math.round(hit.point.x * 100) / 100; m.z = Math.round(hit.point.z * 100) / 100; S3.sel = m.id; } S3.platz = null; s3Fertig('Möbel verschoben'); S3.blatt = { art: 'moebel', id: m && m.id }; s3BlattZeigen(); return; }
   if (u.art === 'moebel') { S3.sel = u.id; S3.blatt = { art: 'moebel', id: u.id }; s3Welt(); s3BlattZeigen(); return; }
@@ -537,7 +592,9 @@ function s3BlattZeigen() {
       ${!gemessen && !d.rechteck ? `<div class="s3-kats">${[25, 50, 75, 100].map((k) => `<button class="chip ${(d.kaestchen || 50) === k ? 'an' : ''}" data-akt="s3Kaestchen" data-k="${k}">1 Kästchen = ${k} cm</button>`).join('')}</div>` : ''}
       <p class="klein grau s3-lbl">Raumhöhe</p><div class="s3-kats">${[230, 240, 250, 260, 280, 300, 350].map((k) => `<button class="chip ${d.H === k ? 'an' : ''}" data-akt="s3Hoehe" data-k="${k}">${zahl(k / 100)} m</button>`).join('')}</div>
       <label class="zeile klein" style="gap:8px;margin:10px 0"><input type="checkbox" ${d.nass ? 'checked' : ''} data-ein="s3Nass"> Nassraum (Bad, Küche, Waschraum) – App warnt bei ungeeigneten Materialien</label>
-      <div class="zeile wrap"><a class="btn hell" href="#/skizze/${p.id}">Skizze bearbeiten</a><button class="btn hell" data-akt="s3Leeren">Gestaltung zurücksetzen</button></div>`;
+      <div class="zeile wrap"><a class="btn hell" href="#/skizze/${p.id}">Skizze bearbeiten</a><button class="btn hell" data-akt="s3Leeren">Gestaltung zurücksetzen</button></div>
+      <label class="zeile klein" style="gap:8px;margin:10px 0"><input type="checkbox" ${typeof echtAn === 'function' && echtAn() ? 'checked' : ''} data-ein="s3Echt"> Echte 3D-Möbelmodelle (schöner, lädt etwas länger)</label>
+      <a class="klein" href="#/lizenzen">Lizenzen & Quellen der freien Inhalte</a>`;
   }
   el.innerHTML = '<div class="s3-griff"></div>' + h; el.classList.add('an');
 }
@@ -546,7 +603,7 @@ const s3Spec = () => { const B = S3.blatt, d = s3D(); if (!B) return null; if (B
 const s3Neu = (grund) => { s3Fertig(grund); s3BlattZeigen(); };
 AKT.s3Zu = () => { S3.blatt = null; S3.platz = null; if (S3.sel) { S3.sel = null; s3Welt(); } s3BlattZeigen(); };
 AKT.s3Kat = (d) => { S3.kat = d.k; s3BlattZeigen(); };
-AKT.s3Modus = (d) => { S3.modus = d.m; S3.blatt = null; render(); };
+AKT.s3Modus = (d) => { S3.modus = d.m; S3.blatt = null; S3.tour = null; render(); };
 AKT.s3Abend = () => { S3.abend = !S3.abend; render(); };
 AKT.s3Raum = () => { S3.blatt = { art: 'raum' }; s3BlattZeigen(); };
 AKT.s3Stile = () => { S3.blatt = { art: 'stile' }; s3BlattZeigen(); };
@@ -639,7 +696,7 @@ function s3Praes() {
   v.cam.position.set(gr * 0.15, (gr * 1.55 + 3) * hoch, gr * 0.62 * hoch);
   const ctl = v.ctl = new T.OrbitControls(v.cam, v.r.domElement); ctl.scrollDurch = true; ctl.target.set(0, 0, 0); ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI * 0.44; ctl.minDistance = 2; ctl.maxDistance = gr * 5 + 8;
   if (!S3.raum || !G.raeume.find((r) => r.key === S3.raum)) S3.raum = (G.raeume.slice().sort((a, b) => b.flaeche - a.flaeche)[0] || {}).key;
-  v.box.insertAdjacentHTML('beforeend', `<div class="s3-pins"></div><div class="s3-oben-r"><button class="s3-pill" data-akt="s3Einheit">${S3.ft ? 'sq ft' : 'm²'}</button></div><div class="s3-blicke"><button class="s3-pill an" data-akt="s3Blick" data-b="oben">Grundriss</button><button class="s3-pill" data-akt="s3Blick" data-b="schraeg">Schräg</button><button class="s3-pill" data-akt="s3Blick" data-b="ankunft">Ankunft</button></div><div class="s3-rkarte"></div>`);
+  v.box.insertAdjacentHTML('beforeend', `<div class="s3-pins"></div><div class="s3-blicke"><button class="s3-pill an" data-akt="s3Blick" data-b="oben">Oben</button><button class="s3-pill" data-akt="s3Blick" data-b="schraeg">Schräg</button><button class="s3-pill" data-akt="s3Blick" data-b="ankunft">Ankunft</button></div>`);
   s3Pins(); s3Karte();
   const vec = new T.Vector3();
   v.tick = () => { if (v.flug) v.flug(); else ctl.update(); const box = v.box, w = box.clientWidth, h = box.clientHeight;
@@ -658,7 +715,7 @@ function s3Karte() {
 }
 const s3Fliegen = (zielPos, zielBlick, ms, fertig) => { const v = S3.v, T = v.T, a = v.cam.position.clone(), b = new T.Vector3(...zielPos), ta = v.ctl ? v.ctl.target.clone() : new T.Vector3(), tb = new T.Vector3(...zielBlick), t0 = performance.now();
   v.flug = () => { let k = Math.min(1, (performance.now() - t0) / ms); k = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; v.cam.position.lerpVectors(a, b, k); const t = ta.clone().lerp(tb, k); v.cam.lookAt(t); if (v.ctl) v.ctl.target.copy(t); if (k >= 1) { v.flug = null; if (fertig) fertig(); } }; };
-AKT.s3Pin = (dd) => { const v = S3.v; if (!v || !dd.k) return; S3.raum = dd.k; S3.liste = false; s3Pins(); s3Karte(); const r = v.G.raeume.find((x) => x.key === dd.k); if (!r || !v.ctl) return; const g = Math.max(2.5, Math.sqrt(r.flaeche)); s3Fliegen([r.mitte[0] + g * 0.15, g * 2.1 + 2.5, r.mitte[1] + g * 1.0], [r.mitte[0], 0, r.mitte[1]], 800); };
+AKT.s3Pin = (dd) => { const v = S3.v; if (!v || !dd.k) return; S3.raum = dd.k; S3.liste = false; s3Pins(); s3Karte(); s3Leiste(); const r = v.G.raeume.find((x) => x.key === dd.k); if (!r || !v.ctl) return; const g = Math.max(2.5, Math.sqrt(r.flaeche)); s3Fliegen([r.mitte[0] + g * 0.15, g * 2.1 + 2.5, r.mitte[1] + g * 1.0], [r.mitte[0], 0, r.mitte[1]], 800); };
 AKT.s3RaumListe = () => { S3.liste = !S3.liste; s3Karte(); };
 AKT.s3Einheit = () => { S3.ft = !S3.ft; const b = S3.v && S3.v.box.querySelector('[data-akt="s3Einheit"]'); if (b) b.textContent = S3.ft ? 'sq ft' : 'm²'; s3Karte(); };
 AKT.s3Blick = (dd, el) => { const v = S3.v; if (!v) return; const G = v.G, gr = Math.max(G.B, G.T, 3); v.box.querySelectorAll('[data-akt="s3Blick"]').forEach((b) => b.classList.toggle('an', b === el));
@@ -688,38 +745,42 @@ s3BlattZeigen = function () { const B = S3.blatt, el = document.getElementById('
 const s3Glueh = (T, c) => new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(S3.hq ? 3.2 : 1), toneMapped: false });
 /* ---------- Realistische Darstellung: Umgebungsverdeckung (SSAO), Lichtschein (Bloom), Filmlook ---------- */
 let S3_NB = null;
-function s3LadeRealistisch() { if (window.THREE && window.THREE.SSAOPass) return Promise.resolve(); if (S3_NB) return S3_NB; S3_NB = new Promise((ok, f) => { const s = document.createElement('script'); s.src = 'js/vendor/nachbearbeitung.min.js'; s.onload = ok; s.onerror = () => { S3_NB = null; f(); }; document.head.appendChild(s); }); return S3_NB; }
+function s3LadeRealistisch() { if (window.THREE && window.THREE.GTAOPass) return Promise.resolve(); if (S3_NB) return S3_NB; S3_NB = new Promise((ok, f) => { const s = document.createElement('script'); s.src = 'js/vendor/nachbearbeitung.min.js'; s.onload = ok; s.onerror = () => { S3_NB = null; f(); }; document.head.appendChild(s); }); return S3_NB; }
 try { S3.hq = localStorage.getItem('j4d-s3-hq') !== '0'; } catch (e) { S3.hq = true; }
-const S3_FINISH = { uniforms: { tDiffuse: { value: null }, belichtung: { value: 0.9 }, vignette: { value: 0.35 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float belichtung; uniform float vignette; varying vec2 vUv;
-  vec3 rrt(vec3 v){ vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
-  vec3 aces(vec3 c){ const mat3 I = mat3(vec3(0.59719,0.07600,0.02840), vec3(0.35458,0.90834,0.13383), vec3(0.04823,0.01566,0.83777)); const mat3 O = mat3(vec3(1.60475,-0.10208,-0.00327), vec3(-0.53108,1.10813,-0.07276), vec3(-0.07367,-0.00605,1.07602)); c *= belichtung / 0.6; c = I * c; c = rrt(c); c = O * c; return clamp(c, 0.0, 1.0); }
-  vec3 srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
-  void main(){ vec4 t = texture2D(tDiffuse, vUv); vec3 c = srgb(aces(t.rgb)); float d = distance(vUv, vec2(0.5)); c *= 1.0 - vignette * smoothstep(0.35, 0.85, d); gl_FragColor = vec4(c, 1.0); }` };
 function s3Composer(v) {
-  const T = v.T; if (!S3.hq || !T.EffectComposer || !T.SSAOPass) return;
+  const T = v.T; if (!S3.hq || !T.EffectComposer || !T.GTAOPass) return;
   const w = v.box.clientWidth || 360, h = v.box.clientHeight || 420;
   try {
     v.cam.far = 90; v.cam.updateProjectionMatrix();
     const c = new T.EffectComposer(v.r); c.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1)); c.setSize(w, h);
-    const ao = new T.SSAOPass(v.sc, v.cam, w, h); ao.kernelRadius = S3.modus === 'laufen' ? 0.45 : 0.6; ao.minDistance = 0.0004; ao.maxDistance = 0.025; c.addPass(ao);
+    c.addPass(new T.RenderPass(v.sc, v.cam));
+    const ao = new T.GTAOPass(v.sc, v.cam, w, h); ao.updateGtaoMaterial({ radius: S3.modus === 'laufen' ? 0.35 : 0.6, distanceExponent: 1.5, thickness: 1, scale: 1.2 }); ao.blendIntensity = 0.85; c.addPass(ao);
     const nacht = S3.modus === 'praes' || S3.abend;
-    c.addPass(new T.UnrealBloomPass(new T.Vector2(w, h), nacht ? 0.9 : 0.35, 0.4, nacht ? 1.1 : 1.4));
-    const fin = new T.ShaderPass(S3_FINISH); fin.uniforms.belichtung.value = nacht ? 0.95 : 0.78; c.addPass(fin);
-    v.composer = c; v.r.toneMapping = T.NoToneMapping; v.sc.traverse((o) => { [].concat(o.material || []).forEach((m) => { m.needsUpdate = true; }); });
-  } catch (e) { v.composer = null; v.r.toneMapping = T.ACESFilmicToneMapping; }
+    if (nacht) c.addPass(new T.UnrealBloomPass(new T.Vector2(w, h), 0.55, 0.4, 2.5)); // tagsüber kein Lichtschein – sonst wirkt der Raum milchig
+    c.addPass(new T.OutputPass());
+    v.composer = c;
+  } catch (e) { console.warn('Nachbearbeitung aus', e); v.composer = null; }
 }
 AKT.s3Qualitaet = () => { S3.hq = !S3.hq; try { localStorage.setItem('j4d-s3-hq', S3.hq ? '1' : '0'); } catch (e) {} toast(S3.hq ? 'Realistisch: weiche Schatten in Ecken, Lichtschein, Filmlook' : 'Schnell: für ältere Handys'); render(); };
 
 /* ---------- Realistisches KI-Foto (wie im Reel mit Higgsfield): heute teilen/kopieren, später automatisch über den Joum-Server ---------- */
 const S3EN = { farbe: 'matte painted', zweifarbig: 'two-tone color-blocked paint', kalk: 'limewash plaster', lehm: 'clay plaster', stucco: 'Venetian polished plaster', mikro: 'microcement', beton: 'exposed concrete with tie holes', lamellen: 'wooden acoustic slat panels on black felt', hexfilz: 'hexagon felt acoustic tiles', filzquadrat: 'grooved acoustic felt panels', spaltholz: 'reclaimed split-wood cladding', nutfeder: 'vertical tongue-and-groove wood boards', fluted: 'fluted wood panels', welle: '3D wave plaster panels', diamant: '3D pyramid wall panels', kassette: 'English wainscoting with panel moulding up to 90 cm', boiserie: 'French boiserie wall moulding', ziegel: 'brick slips', naturstein: 'natural stone cladding', metro: 'beveled subway tiles', zellige: 'handmade zellige tiles', wandfliese: 'large 30x60 wall tiles', marmor: 'marble', glasbaustein: 'glass blocks', moos: 'preserved moss wall', t_streifen: 'striped wallpaper', t_damast: 'damask wallpaper', t_botanisch: 'botanical wallpaper', t_artdeco: 'art deco fan wallpaper', dielen: 'wide plank wood flooring', landhaus: 'long wide oak planks', fischgraet: 'herringbone parquet', chevron: 'chevron parquet', tafel: 'Versailles panel parquet', f6060: '60x60 porcelain tiles', f12060: 'large-format 120x60 porcelain tiles', sechseck: 'hexagon tiles', mosaik: 'mosaic tiles', schach: 'checkerboard tiles', zement: 'patterned encaustic cement tiles', travertin: 'travertine in Roman pattern', cotto: 'terracotta cotto tiles', terrazzo: 'terrazzo', mikroboden: 'seamless microcement', epoxid: 'seamless poured resin floor', kork: 'cork flooring', linoleum: 'linoleum', teppich: 'sisal carpet', holzdecke: 'wood panel ceiling', balken: 'exposed timber beams', stuck: 'crown moulding' };
+const S3VORLAGEN = [
+  ['katalog', 'Katalogfoto innen', 'Shot like a high-end interior design magazine photo, soft natural daylight from the windows, styled and tidy.'],
+  ['abend', 'Abendstimmung', 'Evening mood: warm lamps switched on, dark blue dusk outside the windows, cozy atmosphere, subtle reflections.'],
+  ['rohbau', 'Rohbau / im Bau', 'Show the same building as a realistic construction site in progress: bare concrete and brick walls, scaffolding, no furniture, workers equipment, overcast daylight.'],
+  ['garten', 'Fertig mit Garten', 'Exterior view of the finished house with landscaped garden, lawn, paved driveway, plants and trees, blue sky with soft clouds.'],
+  ['drohne', 'Drohnenfoto', 'Aerial drone photograph from 30 m height at a 45° angle, showing the house, roof, garden and neighbourhood, golden hour light.'],
+  ['nacht', 'Nachtansicht außen', 'Exterior night photograph with warm interior lights glowing through the windows, garden path lights, starry dark sky.']
+];
 function s3Prompt(d, G) {
   const en = (sp) => (S3EN[sp.m] || 'painted') + ' (' + (sp.f || '') + ')';
   const r = G.raeume.find((x) => x.key === S3.raum) || G.raeume[0];
   const wand = r ? G.waende.filter((w) => w.raumA === r.key || w.raumB === r.key).map((w) => en(s3Seite(d, w.i, w.raumA === r.key ? 'a' : 'b'))) : G.waende.map((w) => en(s3Seite(d, w.i, w.innen)));
   const moebel = (d.moebel || []).map((m) => m.n).slice(0, 12).join(', ');
   const blick = S3.modus === 'praes' ? `Aerial cutaway view from above of a ${G.raeume.length}-room home, roof removed, at night, warm interior lighting, dark landscaped garden with path lights, cinematic real-estate presentation` : S3.modus === 'laufen' ? `Eye-level interior photograph (1.6 m camera height) of the ${r ? r.name : 'room'}` : 'Architectural interior photograph from above at an angle';
-  return `Photorealistic architectural visualization. ${blick}. Floor: ${en((r && d.bodenR && d.bodenR[r.key]) || d.boden)}. Walls: ${[...new Set(wand)].join('; ')}. Ceiling: ${en(d.decke)}, lighting: ${({ pendel: 'pendant lamp', spots: 'recessed spotlights', led: 'indirect LED cove light', keine: 'daylight only' })[d.decke.lampe] || 'pendant lamp'}. ${moebel ? 'Furniture: ' + moebel + '.' : ''} Keep the exact layout, proportions, camera angle, wall positions, doors and windows from the reference image. Realistic materials with fine texture, soft global illumination, natural shadows, high detail, 35 mm lens, no people, no text, no watermark.`;
+  const vl = S3VORLAGEN.find((x) => x[0] === S3.vorlage);
+  return `Photorealistic architectural visualization. ${blick}. ${vl ? vl[2] : ''} Floor: ${en((r && d.bodenR && d.bodenR[r.key]) || d.boden)}. Walls: ${[...new Set(wand)].join('; ')}. Ceiling: ${en(d.decke)}, lighting: ${({ pendel: 'pendant lamp', spots: 'recessed spotlights', led: 'indirect LED cove light', keine: 'daylight only' })[d.decke.lampe] || 'pendant lamp'}. ${moebel ? 'Furniture: ' + moebel + '.' : ''} Keep the exact layout, proportions, camera angle, wall positions, doors and windows from the reference image. Realistic materials with fine texture, soft global illumination, natural shadows, high detail, 35 mm lens, no people, no text, no watermark.`;
 }
 AKT.s3KiFoto = () => { const v = S3.v; if (!v) return info('3D lädt noch.'); let bild = '';
   try { if (v.composer) v.composer.render(); else v.r.render(v.sc, v.cam); bild = v.r.domElement.toDataURL('image/jpeg', 0.9); } catch (e) {}
@@ -728,6 +789,7 @@ const s3BlattZeigenKi = s3BlattZeigen;
 s3BlattZeigen = function () { const B = S3.blatt, el = document.getElementById('s3-blatt'); if (!B || B.art !== 'ki' || !el || !S3.ki) return s3BlattZeigenKi();
   el.innerHTML = `<div class="s3-griff"></div><div class="s3-kopf"><b>Realistisches KI-Foto</b><button class="x" data-akt="s3Zu" aria-label="Schließen">×</button></div>
     ${S3.ki.bild ? `<img class="s3-ki-bild" alt="Aktuelle Ansicht" src="${S3.ki.bild}">` : ''}
+    <p class="klein grau s3-lbl">Motiv wählen</p><div class="s3-kats" style="flex-wrap:wrap">${S3VORLAGEN.map(([k, n]) => `<button class="chip ${S3.vorlage === k ? 'an' : ''}" data-akt="s3Vorlage" data-k="${k}">${n}</button>`).join('')}</div>
     <p class="klein">So entsteht der Look aus dem Reel: Diese Ansicht ist die <b>Vorlage</b> (Grundriss, Blickwinkel, Maße), eine Bild-KI macht daraus ein fotoreales Bild – mit Video-KI auch eine Kamerafahrt.</p>
     <div class="zeile wrap"><button class="btn" data-akt="s3KiTeilen">Bild + Beschreibung teilen</button><button class="btn hell" data-akt="s3KiKopieren">Beschreibung kopieren</button><a class="btn hell" download="joum-ansicht.jpg" href="${S3.ki.bild}">Bild speichern</a></div>
     <details class="klein" style="margin-top:8px"><summary>Beschreibung für die KI (Englisch)</summary><p class="grau">${esc(S3.ki.text)}</p></details>
@@ -739,3 +801,88 @@ AKT.s3KiTeilen = async () => { const k = S3.ki; if (!k) return; try { const blob
   AKT.s3KiKopieren(); toast('Teilen geht hier nicht – Beschreibung kopiert, Bild über „Bild speichern“'); };
 HILFE.s3KiFoto = 'Macht aus der aktuellen 3D-Ansicht eine Vorlage für ein fotorealistisches KI-Bild – wie im Reel (Claude + Higgsfield).';
 HILFE.s3Qualitaet = 'Realistisch: weiche Schatten in Ecken und unter Möbeln, Leuchten mit Lichtschein, Kino-Farblook. Auf älteren Handys „Schnell“ wählen.';
+
+/* ---------- Video-Rundgang aufnehmen (kostenlos, im Gerät) ---------- */
+AKT.s3Aufnahme = () => { const v = S3.v; if (!v) return;
+  if (S3.aufnahme) { try { S3.aufnahme.stop(); } catch (e) {} return; }
+  if (!window.MediaRecorder || !v.r.domElement.captureStream) return info('Video-Aufnahme geht in diesem Browser nicht – bitte Chrome verwenden.');
+  if (S3.modus !== 'laufen') { S3.modus = 'laufen'; S3.aufnahmeNachStart = true; render(); return; }
+  const typ = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((t) => { try { return MediaRecorder.isTypeSupported(t); } catch (e) { return false; } }) || '';
+  let rec; try { rec = new MediaRecorder(v.r.domElement.captureStream(30), typ ? { mimeType: typ, videoBitsPerSecond: 6000000 } : {}); } catch (e) { return info('Video-Aufnahme konnte nicht starten.'); }
+  const teile = []; rec.ondataavailable = (e) => { if (e.data && e.data.size) teile.push(e.data); };
+  rec.onstop = () => { S3.aufnahme = null; S3.tour = null; const b = document.querySelector('[data-akt="s3Aufnahme"]'); if (b) { b.classList.remove('rec'); b.textContent = '● Video'; }
+    const blob = new Blob(teile, { type: (typ || 'video/webm').split(';')[0] }); if (!blob.size) return toast('Kein Video aufgenommen');
+    if (S3.video && S3.video.url) URL.revokeObjectURL(S3.video.url); S3.video = { url: URL.createObjectURL(blob), blob, endung: /mp4/.test(typ) ? 'mp4' : 'webm' }; S3.blatt = { art: 'video' }; s3BlattZeigen(); };
+  S3.aufnahme = rec; rec.start(500); const b = document.querySelector('[data-akt="s3Aufnahme"]'); if (b) { b.classList.add('rec'); b.textContent = '■ Stopp'; }
+  toast('Aufnahme läuft – die Tour fährt durch alle Räume');
+  AKT.s3Tour({}, null, () => setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, 500)); };
+AKT.s3VideoTeilen = async () => { const x = S3.video; if (!x) return; const datei = new File([x.blob], 'rundgang.' + x.endung, { type: x.blob.type });
+  try { if (navigator.canShare && navigator.canShare({ files: [datei] })) { await navigator.share({ files: [datei], title: 'Rundgang – Joum 4D Build' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  toast('Teilen geht hier nicht – „Speichern“ nutzen'); };
+
+/* ---------- Blätter: Gestalten-Menü, Kosten, Video ---------- */
+const s3BlattZeigenV = s3BlattZeigen;
+s3BlattZeigen = function () { const B = S3.blatt, el = document.getElementById('s3-blatt'); if (!B || !el || !['gestalten', 'kosten', 'video'].includes(B.art)) return s3BlattZeigenV();
+  const kopfX = (t) => `<div class="s3-griff"></div><div class="s3-kopf"><b>${t}</b><button class="x" data-akt="s3Zu" aria-label="Schließen">×</button></div>`;
+  if (B.art === 'gestalten') { const G = s3Geo(s3D()), r = G.raeume.find((x) => x.key === S3.raum);
+    el.innerHTML = kopfX('Gestalten' + (r ? ' · ' + esc(r.name) : '')) + `<div class="s3-gmenue">
+      <button data-akt="s3GBoden"><b>Boden</b><span>Parkett, Fliesen, Terrazzo …</span></button>
+      <button data-akt="s3GWand"><b>Wände</b><span>Farbe, Putz, Paneele, Tapete</span></button>
+      <button data-akt="s3Flaeche" data-a="decke"><b>Decke & Licht</b><span>Holz, Balken, Spots, LED</span></button>
+      <button data-akt="s3Stile"><b>Stil-Ideen</b><span>Ein Tipp – ganzer Raum</span></button>
+      <button data-akt="s3MoebelNeu"><b>Möbel</b><span>Über 100 aus dem Katalog</span></button>
+      <button data-akt="s3GWand" data-tuer="1"><b>Tür / Fenster</b><span>Wand antippen, dann einbauen</span></button></div>
+      <p class="klein grau">Tipp: Du kannst auch direkt im 3D auf eine Wand, den Boden oder ein Möbel tippen.</p>`; }
+  else if (B.art === 'kosten') { const i = document.getElementById('s3-info'); el.innerHTML = kopfX('Kosten & Hinweise') + (i ? i.innerHTML : ''); }
+  else if (B.art === 'video' && S3.video) { el.innerHTML = kopfX('Dein Rundgang-Video') + `<video class="s3-video" src="${S3.video.url}" controls playsinline loop></video><div class="zeile wrap"><button class="btn" data-akt="s3VideoTeilen">Teilen</button><a class="btn hell" download="rundgang.${S3.video.endung}" href="${S3.video.url}">Speichern</a></div><p class="klein grau">Kostenlos im Handy aufgenommen – ohne KI-Video-Abo. Für Instagram/TikTok am besten im Hochformat aufnehmen.</p>`; }
+  el.classList.add('an'); };
+AKT.s3GBoden = () => { S3.kat = null; S3.blatt = { art: 'boden', raum: S3.raum }; s3BlattZeigen(); };
+AKT.s3GWand = (dd) => { const d = s3D(), G = s3Geo(d), w = G.waende.filter((x) => x.raumA === S3.raum || x.raumB === S3.raum).sort((a, b) => b.L - a.L)[0] || G.waende[0]; if (!w) return; S3.kat = null; S3.blatt = { art: 'wand', i: w.i, seite: w.raumA === S3.raum ? 'a' : (w.raumB === S3.raum ? 'b' : w.innen), t: 0.5 }; s3BlattZeigen(); if (dd && dd.tuer) toast('Unten „＋ Tür“ oder „＋ Fenster“ – oder im 3D direkt auf die gewünschte Wandstelle tippen'); };
+
+/* ---------- Echtes Umgebungslicht: HDRI-Panoramen (Poly Haven, CC0) – Spiegelungen, Licht, Himmel vor den Fenstern ---------- */
+const S3HDR = {};
+function s3HdrLaden(name) { if (!S3HDR[name]) S3HDR[name] = new Promise((ok, f) => { try { new THREE.EXRLoader().load('js/vendor/hdri/' + name + '.exr', (t) => { t.mapping = THREE.EquirectangularReflectionMapping; ok(t); }, undefined, f); } catch (e) { f(e); } }); return S3HDR[name]; }
+/* auch für andere 3D-Ansichten: J4D_HDRI(renderer, 'apartment') → Umgebungs-Textur */
+window.J4D_HDRI = (renderer, name) => s3HdrLaden(name || 'apartment').then((t) => { const pm = new THREE.PMREMGenerator(renderer); const env = pm.fromEquirectangular(t).texture; pm.dispose(); return env; });
+function s3HdrStart(v) {
+  if (!window.THREE || !THREE.EXRLoader) return;
+  Promise.all(['apartment', 'park', 'night'].map(s3HdrLaden)).then(([ap, pa, ni]) => { if (S3.v !== v) return; const pm = new v.T.PMREMGenerator(v.r);
+    v.hdr = { innen: pm.fromEquirectangular(ap).texture, himmel: pa, nacht: pm.fromEquirectangular(ni).texture, rohInnen: ap, rohNacht: ni }; pm.dispose(); s3Umgebung(v); }).catch(() => {});
+}
+function s3Umgebung(v) {
+  const h = v && v.hdr; if (!h) return; const sc = v.sc, nacht = S3.modus === 'praes' || S3.abend;
+  sc.environment = nacht ? h.nacht : h.innen; sc.environmentIntensity = nacht ? 0.3 : 0.35; v.r.toneMappingExposure = nacht ? 0.82 : 0.6;
+  if (!nacht && S3.modus === 'laufen') { sc.background = h.himmel; sc.backgroundIntensity = 1; sc.backgroundBlurriness = 0.02; }
+}
+
+/* ---------- „Foto berechnen“: Pathtracer im Handy (kostenlos, kein Server) ---------- */
+let S3_PT = null;
+function s3PtLaden() { if (window.THREE && THREE.WebGLPathTracer) return Promise.resolve(); if (S3_PT) return S3_PT; S3_PT = new Promise((ok, f) => { const s = document.createElement('script'); s.src = 'js/vendor/pathtracer.min.js'; s.onload = ok; s.onerror = () => { S3_PT = null; f(); }; document.head.appendChild(s); }); return S3_PT; }
+const S3_PT_ZIEL = 160;
+AKT.s3Foto = () => { S3.blatt = { art: 'foto' }; s3BlattZeigen(); };
+AKT.s3FotoRechnen = () => { const v = S3.v; if (!v) return; S3.blatt = null; s3BlattZeigen();
+  const box = v.box; box.insertAdjacentHTML('beforeend', '<div class="s3-pt" id="s3-pt"><b>Foto wird berechnet …</b><span id="s3-pt-n">Lädt</span><div class="s3-pt-balken"><i id="s3-pt-b"></i></div><div class="zeile"><button class="s3-pill2 an" data-akt="s3FotoFertig">Jetzt fertig</button><button class="s3-pill2" data-akt="s3FotoAbbruch">Abbrechen</button></div><small>Licht wird wie bei einer echten Kamera berechnet. Je länger, desto weniger Körnung. Handy ruhig halten.</small></div>');
+  s3PtLaden().then(() => { if (S3.v !== v) return; const T = v.T;
+    const pt = new T.WebGLPathTracer(v.r); pt.tiles.set(2, 2); pt.minSamples = 1; pt.renderDelay = 0; pt.fadeDuration = 0; pt.bounces = 5; pt.filterGlossyFactor = 0.5; pt.renderScale = Math.min(1, 1.3 / (window.devicePixelRatio || 1)) || 0.75;
+    v.cam.updateMatrixWorld(); v.ptEnv = v.sc.environment; const nacht = S3.modus === 'praes' || S3.abend; v.sc.environment = v.hdr ? (nacht ? v.hdr.rohNacht : v.hdr.rohInnen) : null; pt.setScene(v.sc, v.cam); v.pt = pt; const n = document.getElementById('s3-pt-n'); if (n) n.textContent = 'Durchgang 0 / ' + S3_PT_ZIEL;
+  }).catch((e) => { console.warn(e); s3FotoEnde(); info('Die Foto-Berechnung konnte nicht starten. Tipp: „Realistisch“ eingeschaltet lassen und nochmal versuchen.'); });
+};
+function s3PtSchritt(v) { const pt = v.pt; pt.renderSample(); const s = Math.floor(pt.samples), n = document.getElementById('s3-pt-n'), b = document.getElementById('s3-pt-b');
+  if (n) n.textContent = 'Durchgang ' + s + ' / ' + S3_PT_ZIEL; if (b) b.style.width = Math.min(100, s / S3_PT_ZIEL * 100) + '%';
+  if (s >= S3_PT_ZIEL || v.ptFertig) { let url = ''; try { url = v.r.domElement.toDataURL('image/jpeg', 0.92); } catch (e) {} s3FotoEnde(); if (url) { S3.foto = url; S3.blatt = { art: 'fotoFertig' }; s3BlattZeigen(); } } }
+function s3FotoEnde() { const v = S3.v; if (v && v.pt) { try { v.pt.dispose(); } catch (e) {} v.pt = null; v.ptFertig = false; } if (v && v.ptEnv !== undefined) { v.sc.environment = v.ptEnv; v.ptEnv = undefined; } const el = document.getElementById('s3-pt'); if (el) el.remove(); }
+AKT.s3FotoFertig = () => { if (S3.v && S3.v.pt) S3.v.ptFertig = true; };
+AKT.s3FotoAbbruch = () => s3FotoEnde();
+AKT.s3FotoTeilen = async () => { if (!S3.foto) return; try { const blob = await (await fetch(S3.foto)).blob(), datei = new File([blob], 'joum-foto.jpg', { type: 'image/jpeg' }); if (navigator.canShare && navigator.canShare({ files: [datei] })) { await navigator.share({ files: [datei], title: 'Joum 4D – Raumfoto' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; } toast('Teilen geht hier nicht – „Speichern“ nutzen'); };
+const s3BlattZeigenF = s3BlattZeigen;
+s3BlattZeigen = function () { const B = S3.blatt, el = document.getElementById('s3-blatt'); if (!B || !el || !['foto', 'fotoFertig'].includes(B.art)) return s3BlattZeigenF();
+  const kopfX = (t) => `<div class="s3-griff"></div><div class="s3-kopf"><b>${t}</b><button class="x" data-akt="s3Zu" aria-label="Schließen">×</button></div>`;
+  if (B.art === 'foto') el.innerHTML = kopfX('Foto von dieser Ansicht') + `<div class="s3-gmenue">
+    <button data-akt="s3FotoRechnen"><b>Foto berechnen</b><span>Kostenlos im Handy, ca. 20–90 Sek. – echtes Licht, weiche Schatten</span></button>
+    <button data-akt="s3KiFoto"><b>KI-Foto-Vorlage</b><span>Bild + Anweisung für Gratis-KI-Apps (Rohbau, Abend, Drohne …)</span></button></div>
+    <p class="klein grau">Tipp: Erst den Blickwinkel einstellen (Rundgang oder Schnitt), dann berechnen.</p>`;
+  else el.innerHTML = kopfX('Dein berechnetes Foto') + `<img class="s3-ki-bild" alt="Berechnetes Raumfoto" src="${S3.foto}"><div class="zeile wrap"><button class="btn" data-akt="s3FotoTeilen">Teilen</button><a class="btn hell" download="joum-foto.jpg" href="${S3.foto}">Speichern</a><button class="btn hell" data-akt="s3KiFoto">Als KI-Vorlage nutzen</button></div>`;
+  el.classList.add('an'); };
+
+AKT.s3Vorlage = (dd) => { S3.vorlage = S3.vorlage === dd.k ? null : dd.k; if (S3.ki && S3.v) S3.ki.text = s3Prompt(S3.v.d, S3.v.G); s3BlattZeigen(); };
+EIN.s3Echt = (v, dd, el) => { try { localStorage.setItem('j4d-echt', el.checked ? '1' : '0'); } catch (e) {} if (typeof ECHT_CACHE !== 'undefined') s3Welt(); };

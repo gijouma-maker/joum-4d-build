@@ -576,3 +576,41 @@ body.ohne-schwebe #mikro-knopf,body.ohne-schwebe #sprech-knopf{display:none}
 .s3-rk-btn.hell{background:#f2f2f2;color:#111;border-color:#f2f2f2}
 .s3-ki-bild{width:100%;border-radius:12px;margin:4px 0 8px;display:block}
 .s3-leiste .s3-ki{background:linear-gradient(135deg,#1f2937,#3b2f1e);color:#ffe2b0;border:1px solid rgba(255,226,176,.4)}
+/* ---------- 3D Vollbild (wie Immobilien-Websites) ---------- */
+body.s3-vollbild .nav,body.s3-vollbild #mikro-knopf,body.s3-vollbild #sprech-knopf,body.s3-vollbild #stift-knopf,body.s3-vollbild .speicher-status{display:none !important}
+.s3-voll{position:fixed;inset:0;z-index:40;background:#07090d;color:#fff;overflow:hidden}
+.s3-voll .s3-buehne,.s3-voll .s3-buehne.praes{position:absolute;inset:0;height:auto;border-radius:0}
+.s3-voll .s3-buehne canvas{touch-action:none !important}
+.s3-oben-l{position:absolute;top:calc(10px + env(safe-area-inset-top));left:10px;display:flex;align-items:center;gap:8px;z-index:2}
+.s3-rund{width:38px;height:38px;border-radius:50%;background:rgba(14,16,20,.6);backdrop-filter:blur(10px);color:#fff;display:flex;align-items:center;justify-content:center;font-size:26px;line-height:1;text-decoration:none;border:1px solid rgba(255,255,255,.18)}
+.s3-projekt{font:600 11px system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.s3-mini{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:2;padding:6px 6px 4px;border-radius:12px;background:rgba(14,16,20,.62);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.15)}
+.s3-mini span{display:block;font:600 9px system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#bbb;margin:0 0 3px 2px}
+.s3-mini polygon{fill:rgba(255,255,255,.12);stroke:rgba(255,255,255,.75);stroke-width:1.2;cursor:pointer}.s3-mini polygon.an{fill:rgba(255,255,255,.42)}
+.s3-hinweis{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(205px + env(safe-area-inset-bottom));z-index:2;font:500 10.5px system-ui,sans-serif;color:#eee;background:rgba(14,16,20,.55);backdrop-filter:blur(8px);padding:6px 12px;border-radius:999px;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.s3-unten{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:40px 10px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(5,6,8,.78) 45%)}
+.s3-titel{padding:0 4px 8px;display:flex;flex-direction:column;gap:1px}
+.s3-titel-klein{font:600 9.5px system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#cfcfcf}
+.s3-titel-gross{background:none;border:0;color:#fff;font:700 26px/1.1 system-ui,sans-serif;padding:0;text-align:left;letter-spacing:-.01em}
+.s3-titel-sub{font-size:11px;color:#bdbdbd}
+.s3-zeile1,.s3-zeile2{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0 6px}.s3-zeile1::-webkit-scrollbar,.s3-zeile2::-webkit-scrollbar{display:none}
+.s3-raumchip{flex:none;border:0;border-radius:999px;padding:9px 14px;background:rgba(255,255,255,.12);color:#fff;font:600 12.5px system-ui,sans-serif;backdrop-filter:blur(8px)}
+.s3-raumchip.an{background:#fff;color:#111}
+.s3-pill2{flex:none;border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:7px 12px;background:rgba(14,16,20,.5);color:#eee;font:600 11px system-ui,sans-serif;letter-spacing:.02em}
+.s3-pill2.an{background:rgba(255,255,255,.9);color:#111;border-color:#fff}.s3-pill2.rec{background:#d93025;border-color:#d93025;color:#fff}
+.s3-voll .s3-pins{z-index:1}.s3-voll .s3-blicke{top:calc(58px + env(safe-area-inset-top))}
+.s3-voll .s3-blatt{z-index:60}
+.s3-voll .lauf-pad{left:auto;right:10px;bottom:calc(240px + env(safe-area-inset-bottom));transform:scale(.75);transform-origin:bottom right;opacity:.85}
+.s3-gmenue{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 10px}
+.s3-gmenue button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:12px;border-radius:14px;border:1px solid rgba(0,0,0,.1);background:none;color:inherit}
+.s3-gmenue b{font-size:14px}.s3-gmenue span{font-size:11px;color:#777}
+.s3-video{width:100%;border-radius:12px;background:#000;max-height:50vh;margin:4px 0 8px}
+.s3-pt{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);z-index:5;width:min(320px,86vw);padding:14px 16px;border-radius:16px;background:rgba(10,12,16,.82);backdrop-filter:blur(12px);color:#fff;display:flex;flex-direction:column;gap:8px;text-align:center}
+.s3-pt small{color:#aaa;font-size:11px}.s3-pt .zeile{justify-content:center;gap:8px}
+.s3-pt-balken{height:5px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden}.s3-pt-balken i{display:block;height:100%;width:0;background:#f2c48c;transition:width .2s}
+/* Planmappe */
+.pm-blatt{background:#fff;color:#111;border-radius:10px;margin:12px 0;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.pm-inhalt{padding:10px}.pm-svg{width:100%;height:auto;display:block}
+.pm-fuss{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;border-top:1.5px solid #111;padding:8px 12px;font-size:11px;letter-spacing:.04em}.pm-fuss b{text-transform:uppercase;letter-spacing:.1em}
+.pm-tab{width:100%;border-collapse:collapse;font-size:12px}.pm-tab th,.pm-tab td{border-bottom:1px solid #ddd;padding:6px 4px;text-align:left}.pm-tab th{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#555}
+@media print{body *{visibility:hidden}.pm,.pm *{visibility:visible}.pm{position:absolute;left:0;top:0;width:100%}.pm-knoepfe{display:none !important}.pm-blatt{box-shadow:none;page-break-after:always;border:1px solid #ccc}}

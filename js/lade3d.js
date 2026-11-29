@@ -1,6 +1,6 @@
 /* Joum 4D Build – 3D erst laden, wenn es gebraucht wird (schnellerer Start, besonders auf älteren Handys).
    Three.js + Zusatzmodule + drei.js (~750 KB) kommen nur, wenn eine 3D-Ansicht geöffnet wird. */
-const DREI_DATEIEN = ['js/vendor/three.min.js', 'js/vendor/OrbitControls.js', 'js/vendor/RoomEnvironment.js', 'js/vendor/Sky.js', 'js/drei.js'];
+const DREI_DATEIEN = ['js/vendor/three-r187.min.js', 'js/drei.js'];
 let DREI_LADEN = null;
 function lade3D() {
   if (window.THREE && window.zeigeRaum3D && !window.zeigeRaum3D.platzhalter) return Promise.resolve();

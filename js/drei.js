@@ -17,7 +17,7 @@
     renderer.setClearColor(opt.hg || 0x111111);
     box.innerHTML = ''; box.appendChild(renderer.domElement);
     const scene = new T.Scene();
-    if (opt.realistisch) { renderer.toneMapping = T.ACESFilmicToneMapping; try { const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(new T.RoomEnvironment(), 0.04).texture; } catch (e) {} }
+    if (opt.realistisch) { renderer.toneMapping = T.ACESFilmicToneMapping; try { const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(new T.RoomEnvironment(), 0.04).texture; if (window.J4D_HDRI) { const re0 = scene.environment; window.J4D_HDRI(renderer, 'apartment').then((e) => { if (scene.environment === re0) scene.environment = e; }).catch(() => {}); } } catch (e) {} }
     const camera = new T.PerspectiveCamera(opt.fov || 45, W / H, 0.01, 200);
     scene.add(new T.HemisphereLight(0xffffff, 0x3a3a3a, 0.75));
     const sonne = new T.DirectionalLight(0xffffff, 0.85);
@@ -228,6 +228,7 @@
   const WAND_HOEHE = { 'Bild': 140, 'Spiegel': 115, 'Spiegel groß': 30, 'Fernseher an Wand': 100, 'Hängeschrank': 145, 'Spiegelschrank': 120, 'Wandleuchte': 180, 'Rauchmelder': 245, 'Deckenleuchte': 235, 'Spots': 245, 'Indirektes Licht': 240, 'Pendelleuchte': 150, 'Lüfter': 215, 'Handtuchheizkörper': 40, 'Heizkörper': 15, 'Steckdose': 30, 'Thermostat': 150, 'WLAN': 200, 'Akustikpaneel': 140, 'Leinwand': 70, 'Beamer': 230, 'Lochwand': 100, 'Fliesenspiegel': 90, 'Monitorarm': 75, 'Leselampe': 50, 'Netzwerkdose': 30, 'Lichtschacht': 0, 'Wandregal': 60, 'Vorhang': 0, 'Garagentor': 210 };
   function hoehe(n) { const k = Object.keys(WAND_HOEHE).find((x) => n.indexOf(x) === 0); return k ? WAND_HOEHE[k] / 100 : 0; }
 
+  let opt_keinEcht = false;
   function modell(e, farbe, akzent) {
     const g = new T.Group(), n = e.n, w = e.w / 100, d = Math.max(0.03, e.d / 100), h = Math.max(0.02, e.h / 100);
     const holz = '#a27b55', WEI = '#f4f4f4';
@@ -350,6 +351,7 @@
       g.add(mesh(new T.BoxGeometry(w, h, d), mat(farbe, { roughness: 0.6 }), 0, ye + h / 2, 0));
     }
     if (e.deko) anziehen(g, e, w, d, h, akzent);
+    if (window.J4D_ECHT && !opt_keinEcht) try { window.J4D_ECHT(g, e); } catch (er) {}
     return g;
   }
   /* Wohnlich machen: Kissen, Decken, Bücher, Vasen, Kerzen, Lampen auf/an den Möbeln (rein optisch) */
@@ -954,7 +956,7 @@
         const sonne = new T.Vector3().setFromSphericalCoords(1, T.MathUtils.degToRad(58), T.MathUtils.degToRad(200)); u.sunPosition.value.copy(sonne);
         sc.add(sky); sc.environment = pm.fromScene(sky).texture; return { sky, sonne };
       }
-      if (T.RoomEnvironment) sc.environment = pm.fromScene(new T.RoomEnvironment(), 0.04).texture;
+      if (T.RoomEnvironment) sc.environment = pm.fromScene(new T.RoomEnvironment(), 0.04).texture; if (window.J4D_HDRI) { const re0 = sc.environment; window.J4D_HDRI(renderer, 'apartment').then((e) => { if (sc.environment === re0) sc.environment = e; }).catch(() => {}); }
     } catch (e) { console.warn(e); }
     return {};
   }
