@@ -142,7 +142,7 @@ const RAEUME = [
     projekte: ['treppe_renovieren', 'streichen'], sicherheit: ['Geländer/Handlauf nicht entfernen.', 'Arbeiten an der Treppe: Bereich absperren.'], tipps: [] },
 
   { id: 'ankleide', name: 'Ankleide', bereich: 'innen', w: 250, d: 200,
-    katalog: kat([['Schranksystem offen', 'Möbel', 200, 50, 220, 'An Wand befestigen.'], ['Schubladenelement', 'Möbel', 60, 50, 80, ''], ['Ganzkörperspiegel', 'Deko', 60, 3, 180, '']], BASIS.licht),
+    katalog: kat([['Kleiderschrank Drehtüren', 'Möbel', 200, 60, 236, 'Türen brauchen ca. 60 cm Platz.'], ['Schiebetürenschrank', 'Möbel', 250, 65, 236, ''], ['Ankleide-System offen (Stangen + Böden)', 'Möbel', 200, 50, 220, 'An Wand befestigen.'], ['Kleiderstange an der Wand', 'Möbel', 150, 55, 200, ''], ['Hängeregal an der Decke', 'Möbel', 150, 50, 250, 'Nur in tragfähige Decke.'], ['Schuhregal', 'Möbel', 100, 35, 120, ''], ['Schubladenschrank (Wäsche)', 'Möbel', 60, 50, 80, ''], ['Ganzkörperspiegel', 'Deko', 60, 3, 180, '']], BASIS.licht),
     projekte: ['streichen', 'trockenbau_wand'], sicherheit: [], tipps: ['Lüftung gegen Mief/Schimmel einplanen.'] },
 
   { id: 'abstellraum', name: 'Abstellraum / Speisekammer', bereich: 'innen', w: 180, d: 150,

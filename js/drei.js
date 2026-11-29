@@ -302,6 +302,20 @@
       if (is(/Wasch-Trocken/)) { const t2 = tr.clone(); t2.position.y = h * 0.78; g.add(t2); tr.position.y = h * 0.25; }
     } else if (is(/Herd|Kochfeld|Backofen/)) { g.add(kiste(w, h, d, WEI, 0, h / 2, 0)); g.add(kiste(w * 0.95, 0.01, d * 0.9, '#111', 0, h + 0.005, 0, { roughness: 0.1 })); g.add(kiste(w * 0.8, h * 0.45, 0.01, '#222', 0, h * 0.45, d / 2 + 0.005, { roughness: 0.1 }));
     } else if (is(/Kühlschrank/)) { g.add(kiste(w, h, d, '#dfe3e6', 0, h / 2, 0, { metalness: 0.3, roughness: 0.3 })); g.add(kiste(0.02, 0.4, 0.03, '#888', w / 2 - 0.06, h * 0.7, d / 2 + 0.02));
+    } else if (is(/Kleiderstange|Hängeregal an der Decke|Kleiderständer|Ankleide-System offen/)) {
+      /* Kleiderstange mit hängender Kleidung */
+      const stoff = ['#2f3b4c', '#c9c2b5', '#7a2f2f', '#e9e4da', '#3d5a45', '#1f1f22', '#b88a5a', '#8fa3b8', '#d9b9a6', '#55606b'];
+      const decke = is(/Decke/), doppelt = is(/doppelt/), system = is(/System/), staender = is(/Ständer/);
+      const stange = (y) => { const r = mesh(new T.CylinderGeometry(0.012, 0.012, w, 10), mat('#b5b5b5', { metalness: 0.9, roughness: 0.25 })); r.rotation.z = Math.PI / 2; r.position.set(0, y, 0); g.add(r); };
+      const kleider = (y, lang, anteil) => { const n2 = Math.floor(w * anteil / 0.055); for (let i = 0; i < n2; i++) { const l = lang * (0.75 + ((i * 37) % 10) / 40), x = -w / 2 + 0.05 + i * (w - 0.1) / Math.max(1, n2 - 1); g.add(kiste(0.025, l, d * 0.85, stoff[(i * 7) % stoff.length], x, y - 0.04 - l / 2, 0, { roughness: 0.95 })); g.add(kiste(0.004, 0.05, d * 0.6, '#999', x, y - 0.02, 0, { metalness: 0.6 })); } };
+      if (decke) { [-1, 1].forEach((s2) => g.add(kiste(0.025, h - 1.75, 0.025, '#222', s2 * (w / 2 - 0.02), 1.75 + (h - 1.75) / 2, 0, { metalness: 0.6 }))); stange(1.75); kleider(1.75, 0.95, 0.8); g.add(kiste(w, 0.02, d, '#2a2a2a', 0, 2.1, 0)); }
+      else if (staender) { [-1, 1].forEach((s2) => { g.add(kiste(0.03, h, 0.03, '#222', s2 * (w / 2 - 0.02), h / 2, 0, { metalness: 0.6 })); g.add(kiste(0.03, 0.03, d, '#222', s2 * (w / 2 - 0.02), 0.06, 0, { metalness: 0.6 })); }); stange(h - 0.02); kleider(h - 0.02, 0.95, 0.75); }
+      else if (system) { [-1, 0, 1].forEach((s2) => g.add(kiste(0.025, h, d, farbe, s2 * (w / 2 - 0.012), h / 2, 0))); g.add(kiste(w, 0.025, d, farbe, 0, h - 0.012, 0)); [-1, 1].forEach((s2) => { const xm = s2 * w / 4, ww = w / 2 - 0.03; const r = mesh(new T.CylinderGeometry(0.012, 0.012, ww, 10), mat('#b5b5b5', { metalness: 0.9, roughness: 0.25 })); r.rotation.z = Math.PI / 2; r.position.set(xm, s2 < 0 ? 1.75 : 1.05, 0); g.add(r); });
+        for (let i = 0; i < 8; i++) { const l = 0.95 * (0.8 + (i % 3) / 12); g.add(kiste(0.025, l, d * 0.8, stoff[i % stoff.length], -w / 2 + 0.06 + i * (w / 2 - 0.12) / 7, 1.71 - l / 2, 0, { roughness: 0.95 })); }
+        for (let i = 0; i < 8; i++) g.add(kiste(0.025, 0.55, d * 0.8, stoff[(i + 3) % stoff.length], 0.06 + i * (w / 2 - 0.12) / 7, 1.01 - 0.28, 0, { roughness: 0.95 }));
+        [1.95, 0.35].forEach((y) => g.add(kiste(w / 2 - 0.03, 0.02, d, farbe, w / 4, y, 0))); g.add(kiste(w / 2 - 0.03, 0.02, d, farbe, -w / 4, 1.95, 0));
+        for (let i = 0; i < 4; i++) g.add(kiste(0.12, 0.1, d * 0.7, ['#e9e4da', '#55606b', '#c9c2b5'][i % 3], w / 4 - 0.25 + i * 0.16, 2.01, 0)); }
+      else { [-1, 1].forEach((s2) => g.add(kiste(0.03, 0.06, d * 0.9, '#888', s2 * (w / 2 - 0.02), doppelt ? 2.0 : 1.75, 0, { metalness: 0.7 }))); stange(doppelt ? 2.0 : 1.75); kleider(doppelt ? 2.0 : 1.75, doppelt ? 0.75 : 1.0, 0.85); if (doppelt) { stange(1.0); kleider(1.0, 0.55, 0.85); } g.add(kiste(w, 0.025, d, farbe, 0, (doppelt ? 2.0 : 1.75) + 0.25, 0)); }
     } else if (is(/Regal|Lochwand|Wandregal|Vorratsregal|Schwerlast|Kellerregal|Spielzeugregal|Schranksystem/)) {
       const n2 = Math.max(2, Math.round(h / 0.38)); [-1, 1].forEach((s) => g.add(kiste(0.025, h, d, farbe, s * (w / 2 - 0.012), h / 2, 0)));
       for (let i = 0; i <= n2; i++) g.add(kiste(w, 0.025, d, farbe, 0, i * (h - 0.025) / n2 + 0.012, 0));

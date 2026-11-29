@@ -195,6 +195,7 @@ function studioVarianten(o) {
   let konzepte = st.konzepte;
   if (art === 'kind' && typeof KIND_K !== 'undefined' && o.raum !== 'babyzimmer') { const i = Math.max(0, STILE.findIndex((x) => x.id === o.stil)) % KIND_K.length; konzepte = KIND_K.slice(i).concat(KIND_K.slice(0, i), st.konzepte); }
   if (art === 'fit' && typeof FIT_KEYS !== 'undefined') { const i = Math.max(0, STILE.findIndex((x) => x.id === o.stil)) % FIT_KEYS.length; konzepte = FIT_KEYS.slice(i).concat(FIT_KEYS.slice(0, i)); }
+  if (art === 'ankl' && typeof ANK_KEYS !== 'undefined') { const i = Math.max(0, STILE.findIndex((x) => x.id === o.stil)) % ANK_KEYS.length; konzepte = ANK_KEYS.slice(i).concat(ANK_KEYS.slice(0, i)); }
   if (art === 'wasch') { const i = Math.max(0, STILE.findIndex((x) => x.id === o.stil)) % WASCH_K.length; konzepte = WASCH_K.slice(i).concat(WASCH_K.slice(0, i)); }
   const flaeche = (k) => k[2] * Math.max(k[3], 4), prio = (k) => (ebene(k[0]) !== 'boden' ? 2 : WICHTIG.test(k[0]) ? 0 : 1);
   const sortiert = (l) => l.slice().sort((a, b) => (prio(a) - prio(b)) || (flaeche(b) - flaeche(a)));
