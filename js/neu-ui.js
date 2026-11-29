@@ -1,0 +1,159 @@
+/* Joum 4D Build – neuer, einfacher Aufbau (wie Immobilien-Websites):
+   Start = „Meine Projekte“ + „Neues Projekt“ + Beispiel-Galerie. Jedes Projekt öffnet direkt im Vollbild-3D.
+   Nach der Skizze führt die App Raum für Raum: Raumtyp, Stil, Designer-Ideen (Wisch-Karten) – Möbel stehen sofort im 3D.
+   Alles andere (Bauamt, Finanzen, Treppe, Bauteile …) liegt unter „Mehr“. */
+
+/* ---------- Raumtyp aus dem Namen ---------- */
+const NU_TYPEN = [[/Wohnen|Wohnzimmer|Living/, 'wohnzimmer'], [/Ess/, 'esszimmer'], [/Küche|Kitchen/, 'kueche'], [/Gäste-WC|WC/, 'gaestewc'], [/Bad|Dusche/, 'bad'], [/Kinder/, 'kinderzimmer'], [/Gästezimmer/, 'gaestezimmer'], [/Schlaf|Bedroom/, 'schlafzimmer'], [/Arbeit|Büro/, 'buero'], [/Ankleide/, 'ankleide'], [/Flur|Diele/, 'flur'], [/Fitness/, 'fitness'], [/Hauswirtschaft|Wasch/, 'waschraum'], [/Abstell/, 'abstellraum'], [/Garage/, 'garage'], [/Wintergarten/, 'wintergarten']];
+function nuTyp(name) { const t = NU_TYPEN.find(([re]) => re.test(name || '')); return t ? t[1] : 'wohnzimmer'; }
+const NU_TYP_NAMEN = [['wohnzimmer', 'Wohnzimmer'], ['esszimmer', 'Esszimmer'], ['kueche', 'Küche'], ['schlafzimmer', 'Schlafzimmer'], ['kinderzimmer', 'Kinderzimmer'], ['gaestezimmer', 'Gästezimmer'], ['buero', 'Arbeitszimmer'], ['bad', 'Bad'], ['gaestewc', 'Gäste-WC'], ['ankleide', 'Ankleide'], ['flur', 'Flur'], ['waschraum', 'Hauswirtschaft'], ['fitness', 'Fitnessraum'], ['abstellraum', 'Abstellraum'], ['garage', 'Garage'], ['wintergarten', 'Wintergarten']];
+
+/* ---------- Raum automatisch einrichten (Designer-Ideen aus dem Studio → Möbel im 3D) ---------- */
+function nuRaumRahmen(d, G, r) {
+  let x1 = 1e9, x2 = -1e9, z1 = 1e9, z2 = -1e9; r.poly.forEach(([x, z]) => { x1 = Math.min(x1, x); x2 = Math.max(x2, x); z1 = Math.min(z1, z); z2 = Math.max(z2, z); });
+  const t = 0.07; x1 += t; z1 += t; x2 -= t; z2 -= t;
+  // Tür dieses Raums finden → Seite (0 links, 1 oben, 2 rechts, 3 unten im Studio-Sinn: Tür links = 0)
+  let seite = 0, best = 1e9;
+  G.waende.forEach((w) => { if (w.raumA !== r.key && w.raumB !== r.key) return; (d.oeff[w.i] || []).forEach((o) => { if (!(S3OEFF[o.typ] || {}).geh) return; const px = w.ax + w.ux * o.t * w.L, pz = w.az + w.uz * o.t * w.L; const ds = [[Math.abs(px - x1), 0], [Math.abs(pz - z1), 1], [Math.abs(px - x2), 2], [Math.abs(pz - z2), 3]].sort((a, b) => a[0] - b[0])[0]; if (ds[0] < best) { best = ds[0]; seite = ds[1]; } }); });
+  return { x1, z1, B: (x2 - x1) * 100, T: (z2 - z1) * 100, seite };
+}
+function nuStudioObj(typ, B, T, stil) {
+  const basis = JSON.parse(JSON.stringify(entwurf(typ)));
+  return Object.assign(basis, { id: 'nu_' + typ, breite: Math.round(B), tiefe: Math.round(T), stil: stil || 'hell', plan: [], los: {}, entwurf: true, fenster: false, fensterPos: undefined });
+}
+/* Studio-Koordinaten (Tür links) → Raum drehen je nach Türseite */
+function nuDrehen(e, R) {
+  const f = fussabdruck(e), cx = f.x + f.w / 2, cy = f.y + f.h / 2, Bs = R.seite % 2 ? R.T : R.B, Ts = R.seite % 2 ? R.B : R.T;
+  const p = [[cx, cy], [Ts - cy, cx], [Bs - cx, Ts - cy], [cy, Bs - cx]][R.seite];
+  return { x: R.x1 + p[0] / 100, z: R.z1 + p[1] / 100, rot: (((e.rot || 0) + R.seite * 90) % 360 + 360) % 360 };
+}
+function nuVarianten(p, key, typ, stil) {
+  const d = s3Daten(p), G = s3Geo(d), r = G.raeume.find((x) => x.key === key); if (!r) return { vs: [], R: null };
+  const R = nuRaumRahmen(d, G, r), sw = R.seite % 2; const o = nuStudioObj(typ, sw ? R.T : R.B, sw ? R.B : R.T, stil);
+  let erg = { vs: [] }; try { erg = studioVarianten(o); } catch (e) { console.warn(e); }
+  return { vs: erg.vs || [], R, nicht: erg.nicht || [] };
+}
+function nuEinrichten(p, key, idx, typ, stil) {
+  const d = s3Daten(p); d.einr = d.einr || {}; typ = typ || (d.einr[key] && d.einr[key].typ) || nuTyp((s3Geo(d).raeume.find((x) => x.key === key) || {}).name); stil = stil || d.stil || 'hell';
+  const { vs, R } = nuVarianten(p, key, typ, stil); if (!vs.length) return false; const v = vs[Math.min(idx || 0, vs.length - 1)];
+  d.moebel = (d.moebel || []).filter((m) => m.raum !== key);
+  v.plan.forEach((e) => { if (ebene(e.n) === 'decke' || /Rauchmelder|Deckenleuchte|Indirektes Licht|LED-Profil|Lüfter|Spots/.test(e.n)) return; const q = nuDrehen(e, R); d.moebel.push({ id: uid(), n: e.n, g: e.g, w: e.w, d: e.d, h: e.h, x: Math.round(q.x * 100) / 100, z: Math.round(q.z * 100) / 100, rot: q.rot, raum: key }); });
+  d.einr[key] = { typ, idx: Math.min(idx || 0, vs.length - 1), titel: v.titel };
+  return true;
+}
+function nuAllesEinrichten(p) { const d = s3Daten(p), G = s3Geo(d); G.raeume.forEach((r) => { if (!(d.einr && d.einr[r.key])) nuEinrichten(p, r.key, 0); }); }
+
+/* ---------- Ideen-Karten im 3D (über der Raumleiste) ---------- */
+AKT.s3Ideen = () => { S3.ideen = !S3.ideen; nuIdeenZeigen(); };
+function nuIdeenZeigen() {
+  const box = document.getElementById('s3-ideen'), p = projekt(S3.pid); if (!box || !p) return;
+  if (!S3.ideen) { box.innerHTML = ''; box.hidden = true; return; }
+  const d = s3Daten(p), key = S3.raum, ei = (d.einr && d.einr[key]) || {}, r = s3Geo(d).raeume.find((x) => x.key === key); const typ = ei.typ || nuTyp(r && r.name), stil = d.stil || 'hell';
+  const { vs, nicht } = nuVarianten(p, key, typ, stil);
+  box.hidden = false;
+  box.innerHTML = `<div class="nu-ideen-kopf"><select data-ein="nuTyp" aria-label="Raumtyp">${NU_TYP_NAMEN.map(([k, n]) => `<option value="${k}" ${k === typ ? 'selected' : ''}>${n}</option>`).join('')}</select><select data-ein="nuStil" aria-label="Stil">${STILE.map((s) => `<option value="${s.id}" ${s.id === stil ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select><button class="nu-x" data-akt="s3Ideen" aria-label="Schließen">×</button></div>
+    <div class="nu-karten">${vs.map((v, i) => `<button class="nu-karte ${ei.idx === i && ei.typ === typ ? 'an' : ''}" data-akt="nuIdee" data-i="${i}"><b>${esc(v.titel)}</b><span>${esc(v.unter || '')}</span>${Array.isArray(v.kosten) ? `<em>ca. ${euro(v.kosten[0])}–${euro(v.kosten[1])}</em>` : ''}</button>`).join('') || '<p class="klein">Für diesen Raum gibt es noch keine Ideen.</p>'}
+    <button class="nu-karte leer" data-akt="nuLeeren"><b>Leer räumen</b><span>Alle Möbel aus diesem Raum entfernen</span></button></div>`;
+}
+AKT.nuIdee = (dd) => { const p = projekt(S3.pid), d = s3Daten(p), key = S3.raum, r = s3Geo(d).raeume.find((x) => x.key === key), ei = (d.einr && d.einr[key]) || {};
+  nuEinrichten(p, key, +dd.i, ei.typ || nuTyp(r && r.name)); speichern(); s3Welt(); s3Info(p); nuIdeenZeigen(); s3Leiste(); };
+AKT.nuLeeren = () => { const p = projekt(S3.pid), d = s3Daten(p); d.moebel = d.moebel.filter((m) => m.raum !== S3.raum); if (d.einr) delete d.einr[S3.raum]; speichern(); s3Welt(); nuIdeenZeigen(); };
+EIN.nuTyp = (val) => { const p = projekt(S3.pid), d = s3Daten(p), G = s3Geo(d), r = G.raeume.find((x) => x.key === S3.raum); const n = (NU_TYP_NAMEN.find((x) => x[0] === val) || [])[1];
+  if (r && n) { (d.raumNamen = d.raumNamen || {})[r.key] = n; } nuEinrichten(p, S3.raum, 0, val); speichern(); if (S3.v) S3.v.G = s3Geo(d); s3Welt(); s3Leiste(); s3Pins && s3Pins(); nuIdeenZeigen(); };
+EIN.nuStil = (val) => { const p = projekt(S3.pid), d = s3Daten(p); d.stil = val; const st = S3STILE.find((s) => s.id === ({ hell: 'skandi', skandi: 'skandi', industrial: 'loft', japandi: 'japandi', landhaus: 'english', luxus: 'paris', familie: 'natur', spar: 'skandi' })[val]); if (st) { S3.pid = p.id; AKT.s3Stil({ s: st.id }); } nuEinrichten(p, S3.raum, (d.einr && d.einr[S3.raum] && d.einr[S3.raum].idx) || 0, null, val); speichern(); s3Welt(); nuIdeenZeigen(); };
+/* „Weiter → nächster Raum“ */
+AKT.nuWeiter = () => { const v = S3.v, G = v ? v.G : s3Geo(s3D()), i = G.raeume.findIndex((r) => r.key === S3.raum), n = G.raeume[(i + 1) % G.raeume.length]; if (!n) return; S3.ideen = true; AKT.s3RaumChip({ k: n.key }); nuIdeenZeigen(); if (i + 1 >= G.raeume.length) toast('Alle Räume angesehen – jetzt „Tour“ oder „Video“ ausprobieren'); };
+/* Ideen-Leiste und Weiter-Knopf in den Vollbild-Viewer einhängen */
+const NU_LEISTE_ALT = s3Leiste;
+s3Leiste = function () { NU_LEISTE_ALT(); const t = document.getElementById('s3-titel'); if (t && !t.querySelector('.nu-weiter')) t.insertAdjacentHTML('beforeend', '<button class="nu-weiter" data-akt="nuWeiter">Nächster Raum ›</button>'); if (!document.getElementById('s3-ideen')) { const u = document.querySelector('.s3-unten'); if (u) u.insertAdjacentHTML('afterbegin', '<div id="s3-ideen" class="nu-ideen" hidden></div>'); } if (S3.ideen) nuIdeenZeigen(); };
+const NU_ROUTE_3D = ROUTEN.skizze3d;
+route('skizze3d', (id, q) => { const p = projekt(id); if (p) { const d = s3Daten(p); if (!(d.moebel && d.moebel.length) && !d.leerGewollt) { if (p.plan && p.plan.length && !p.skizzeLinien) nuPlanUebernehmen(p); else nuAllesEinrichten(p); speichern(); } }
+  let html = NU_ROUTE_3D(id, q); html = html.replace('<button class="s3-pill2" data-akt="s3Gestalten">Gestalten</button>', '<button class="s3-pill2 nu-ideen-knopf" data-akt="s3Ideen">✦ Ideen</button>\n        <button class="s3-pill2" data-akt="s3Gestalten">Gestalten</button>'); return html; });
+/* Studio-Plan eines Ein-Raum-Projekts ins 3D übernehmen */
+function nuPlanUebernehmen(p) { const d = s3Daten(p), G = s3Geo(d), r = G.raeume[0]; if (!r) return; const R = nuRaumRahmen(d, G, r); R.seite = 0; R.B = p.breite; R.T = p.tiefe; d.moebel = p.plan.filter((e) => ebene(e.n) !== 'decke').map((e) => { const q = nuDrehen(e, R); return { id: uid(), n: e.n, g: e.g, w: e.w, d: e.d, h: e.h, x: q.x, z: q.z, rot: q.rot, raum: r.key }; }); }
+
+/* ---------- Beispiele ---------- */
+const NU_HAUS_L = [[100, 100, 700, 100, 1200], [700, 100, 700, 500, 0], [700, 500, 100, 500, 0], [100, 500, 100, 100, 0], [400, 100, 400, 500, 0], [100, 300, 400, 300, 0], [400, 340, 700, 340, 0], [250, 300, 250, 500, 0]];
+const NU_WOHNUNG_L = [[100, 100, 600, 100, 1000], [600, 100, 600, 450, 0], [600, 450, 100, 450, 0], [100, 450, 100, 100, 0], [360, 100, 360, 450, 0], [100, 290, 360, 290, 0], [360, 300, 600, 300, 0]];
+const NU_BEISPIELE = [
+  { id: 'wohnung', n: 'Wohnung 3 Zimmer', u: 'Wohnen, Schlafen, Bad, Küche', linien: NU_WOHNUNG_L, namen: ['Wohnen & Essen', 'Schlafzimmer', 'Küche', 'Bad'], stil: 'skandi', s3: 'skandi', bild: '🏢' },
+  { id: 'haus', n: 'Haus Erdgeschoss', u: '5 Räume mit Garten', linien: NU_HAUS_L, namen: ['Wohnen & Essen', 'Schlafzimmer', 'Arbeitszimmer', 'Bad', 'Kinderzimmer'], stil: 'japandi', s3: 'japandi', bild: '🏡' },
+  { id: 'kueche', n: 'Küche', raum: 'kueche', stil: 'hell', s3: 'skandi', bild: '🍳' },
+  { id: 'bad', n: 'Badezimmer', raum: 'bad', stil: 'luxus', s3: 'bad', bild: '🛁' },
+  { id: 'wc', n: 'Gäste-WC', raum: 'gaestewc', stil: 'hell', s3: 'bad', bild: '🚽' },
+  { id: 'schlaf', n: 'Schlafzimmer', raum: 'schlafzimmer', stil: 'japandi', s3: 'japandi', bild: '🛏️' },
+  { id: 'kind', n: 'Kinderzimmer', raum: 'kinderzimmer', stil: 'familie', s3: 'natur', bild: '🧸' },
+  { id: 'ankleide', n: 'Ankleide', raum: 'ankleide', stil: 'luxus', s3: 'paris', bild: '👗' },
+  { id: 'buero', n: 'Arbeitszimmer', raum: 'buero', stil: 'industrial', s3: 'loft', bild: '💻' },
+  { id: 'fitness', n: 'Fitnessraum', raum: 'fitness', stil: 'industrial', s3: 'loft', bild: '🏋️' },
+  { id: 'wasch', n: 'Hauswirtschaft', raum: 'waschraum', stil: 'hell', s3: 'skandi', bild: '🧺' },
+  { id: 'garage', n: 'Garage', raum: 'garage', stil: 'industrial', s3: 'loft', bild: '🚗' },
+  { id: 'wintergarten', n: 'Wintergarten', raum: 'wintergarten', stil: 'landhaus', s3: 'medi', bild: '🌿', glas: true },
+  { id: 'garten', n: 'Garten', route: '#/garten', bild: '🌳' },
+  { id: 'dach', n: 'Dach & Haus außen', route: '#/haus', bild: '🏠' }
+];
+AKT.nuBeispiel = (dd) => {
+  const b = NU_BEISPIELE.find((x) => x.id === dd.b); if (!b) return; if (b.route) { geh(b.route); return; }
+  const alt = S.projekte.find((x) => x.beispiel === b.id); if (alt) { geh('#/skizze3d/' + alt.id); return; }
+  const r = raum(b.raum || 'wohnzimmer') || RAEUME[0];
+  const p = projektAnlegen(r.id, null, { name: 'Beispiel: ' + b.n, beispiel: b.id, stil: b.stil });
+  if (b.linien) p.skizzeLinien = b.linien.map((l) => l.slice());
+  const d = s3Daten(p), G = s3Geo(d);
+  if (b.namen) { d.raumNamen = {}; G.raeume.slice().sort((a, c) => c.flaeche - a.flaeche).forEach((rr, i) => { if (b.namen[i]) d.raumNamen[rr.key] = b.namen[i]; }); }
+  // Türen zwischen den Räumen + Fenster nach außen
+  if (b.linien) { const G2 = s3Geo(d); d.oeff = {}; G2.waende.forEach((w) => { if (w.aussen) { if (w.L > 2.2) d.oeff[w.i] = [{ typ: w.L > 4 ? 'bodentief' : 'fenster', t: 0.5, b: w.L > 4 ? 200 : 120 }]; } else if (w.L > 1.2) d.oeff[w.i] = [{ typ: 'tuer', t: 0.3, b: 90 }]; });
+    const vorn = G2.waende.find((w) => w.aussen && Math.abs(w.uz) < 0.1 && w.az > 0); if (vorn) (d.oeff[vorn.i] = d.oeff[vorn.i] || []).push({ typ: 'tuer', t: 0.15, b: 100 }); }
+  if (b.glas) { const G2 = s3Geo(d); d.oeff = {}; G2.waende.forEach((w, i) => { d.oeff[w.i] = [i === 0 ? { typ: 'glastuer', t: 0.5, b: 160 } : { typ: 'bodentief', t: 0.5, b: Math.round(w.L * 100 - 40) }]; }); }
+  d.stil = b.stil; S.aktivId = p.id;
+  S3.pid = p.id; const st = S3STILE.find((s) => s.id === b.s3); if (st) { try { AKT.s3Stil({ s: st.id }); } catch (e) {} }
+  nuAllesEinrichten(p); speichern('Beispiel geöffnet'); S3.modus = 'laufen'; S3.ideen = false; geh('#/skizze3d/' + p.id);
+};
+AKT.nuUebernehmen = () => { const p = projekt(S3.pid); if (!p) return; aendern(() => { delete p.beispiel; p.name = p.name.replace(/^Beispiel: /, 'Mein ') ; }, 'Beispiel übernommen'); toast('Gehört jetzt zu deinen Projekten – alles änderbar'); };
+
+/* ---------- Startseite ---------- */
+function nuProjektKarte(p) {
+  const d = p.sk3d, G = d ? (() => { try { return s3Geo(s3Daten(p)); } catch (e) { return null; } })() : null, n = G ? G.raeume.length : 1, fl = G ? G.raeume.reduce((s, r) => s + r.flaeche, 0) : (p.breite * p.tiefe / 10000);
+  let svg = ''; if (G && G.raeume.length) { let x1 = 1e9, x2 = -1e9, z1 = 1e9, z2 = -1e9; G.raeume.forEach((r) => r.poly.forEach(([x, z]) => { x1 = Math.min(x1, x); x2 = Math.max(x2, x); z1 = Math.min(z1, z); z2 = Math.max(z2, z); })); const k = Math.min(140 / (x2 - x1 || 1), 80 / (z2 - z1 || 1)); svg = `<svg viewBox="-4 -4 ${(x2 - x1) * k + 8} ${(z2 - z1) * k + 8}">${G.raeume.map((r) => `<polygon points="${r.poly.map(([x, z]) => ((x - x1) * k).toFixed(1) + ',' + ((z - z1) * k).toFixed(1)).join(' ')}"/>`).join('')}</svg>`; }
+  return `<button class="nu-pkarte" data-akt="nuOeffnen" data-id="${p.id}"><span class="nu-pbild">${svg || '<span>' + ((raum(p.raum) || {}).name || 'Raum') + '</span>'}</span><b>${esc(p.name)}</b><span class="klein">${n} ${n === 1 ? 'Raum' : 'Räume'} · ${zahl(Math.round(fl * 10) / 10)} m²</span></button>`;
+}
+AKT.nuOeffnen = (dd) => { S.aktivId = dd.id; speichern(); S3.modus = 'laufen'; S3.ideen = false; geh('#/skizze3d/' + dd.id); };
+route('start', () => {
+  const eigene = S.projekte.filter((p) => !p.beispiel);
+  return `<div class="nu-start">
+    <div class="nu-leiste">${typeof sprachWahl === 'function' ? sprachWahl() : ''}</div><header class="nu-kopf"><span class="nu-marke">Joum 4D Build</span><h1>Plan. Bau. Fertig.</h1></header>
+    <div class="nu-zwei"><a class="nu-gross dunkel" href="#/neu"><b>＋ Neues Projekt</b><span>Skizze zeichnen, Grundriss fotografieren oder Raum wählen</span></a>
+      <a class="nu-gross" href="#/projekte"><b>Meine Projekte</b><span>${eigene.length ? eigene.length + ' gespeichert' : 'Noch keins – starte links'}</span></a></div>
+    ${eigene.length ? `<h3 class="nu-h">Weitermachen</h3><div class="nu-reihe">${eigene.slice(0, 6).map(nuProjektKarte).join('')}</div>` : ''}
+    <h3 class="nu-h">Beispiele zum Durchlaufen</h3><p class="klein grau nu-h2">Antippen – sofort in 3D. Gefällt es dir, „Als mein Projekt übernehmen“.</p>
+    <div class="nu-galerie">${NU_BEISPIELE.map((b) => `<button class="nu-bsp" data-akt="nuBeispiel" data-b="${b.id}"><span class="nu-bsp-bild">${b.bild}</span><b>${esc(b.n)}</b>${b.u ? `<span>${esc(b.u)}</span>` : ''}</button>`).join('')}</div>
+    <h3 class="nu-h">Reparieren & Profi</h3>
+    <div class="nu-zwei"><a class="nu-gross" href="#/arbeiten"><b>Anleitungen</b><span>Schritt für Schritt mit Material & Zeit</span></a><a class="nu-gross" href="#/markt"><b>Profi holen</b><span>Handwerker in der Nähe, Festpreis</span></a></div>
+  </div>`;
+});
+/* ---------- Neues Projekt ---------- */
+route('neu', () => kopf('Neues Projekt', 'Wie möchtest du starten?', '#/') + `<div class="inhalt nu-neu">
+  <button class="nu-weg" data-akt="nuNeu" data-w="skizze"><b>✏️ Grundriss skizzieren</b><span>Mit dem Finger Wände ziehen – Räume werden erkannt, dann 3D Raum für Raum.</span></button>
+  <button class="nu-weg" data-akt="nuNeu" data-w="foto"><b>📷 Foto, Plan oder Vorbild</b><span>Raum fotografieren, Grundriss-Bild hochladen oder Inspiration zeigen.</span></button>
+  <p class="klein grau">Oder einen einzelnen Raum mit Standardmaßen (später änderbar):</p>
+  <div class="nu-galerie">${NU_TYP_NAMEN.map(([k, n]) => `<button class="nu-bsp klein" data-akt="nuNeu" data-w="raum" data-r="${k}"><b>${n}</b></button>`).join('')}</div>
+</div>`);
+AKT.nuNeu = (dd) => {
+  if (dd.w === 'skizze') { const p = projektAnlegen('wohnzimmer', null, { name: 'Mein Grundriss' }); geh('#/skizze/' + p.id); return; }
+  if (dd.w === 'foto') { const p = projektAnlegen('wohnzimmer', null, { name: 'Mein Raum' }); geh('#/loslegen/' + p.id); return; }
+  const r = raum(dd.r) || RAEUME[0], p = projektAnlegen(r.id, null, { name: r.name }); const d = s3Daten(p), G = s3Geo(d); if (G.raeume[0]) (d.raumNamen = d.raumNamen || {})[G.raeume[0].key] = (NU_TYP_NAMEN.find((x) => x[0] === r.id) || [])[1] || r.name;
+  nuAllesEinrichten(p); speichern(); S3.modus = 'laufen'; S3.ideen = true; geh('#/skizze3d/' + p.id);
+};
+/* ---------- Meine Projekte ---------- */
+route('projekte', (_, q) => { const eigene = S.projekte.filter((p) => !p.beispiel), bsp = S.projekte.filter((p) => p.beispiel);
+  return kopf('Meine Projekte', eigene.length + ' Projekte', '#/') + `<div class="inhalt">
+    <a class="nu-gross dunkel" href="#/neu" style="margin-bottom:12px"><b>＋ Neues Projekt</b><span>Skizze, Foto oder Raum</span></a>
+    <div class="nu-raster">${eigene.map(nuProjektKarte).join('') || '<p class="klein grau">Noch keine Projekte.</p>'}</div>
+    ${bsp.length ? `<h3>Angesehene Beispiele</h3><div class="nu-raster">${bsp.map(nuProjektKarte).join('')}</div>` : ''}
+    <p class="klein"><a href="#/arbeiten">Alle Anleitungen (Reparieren & Renovieren)</a> · <a href="#/wohnung">Wohnung aus Einzelräumen</a></p>
+  </div>`; });
+/* Nach der Skizze: geführt ins 3D */
+const NU_SK3D_ALT = AKT.sk3D;
+AKT.sk3D = (d) => { S3.modus = 'laufen'; S3.ideen = true; const p = projekt(d.id); if (p && p.sk3d) { p.sk3d.einr = {}; p.sk3d.moebel = []; } NU_SK3D_ALT(d); };
+/* Beispiel-Hinweis im Viewer */
+const NU_LEISTE_ALT2 = s3Leiste;
+s3Leiste = function () { NU_LEISTE_ALT2(); const p = projekt(S3.pid), t = document.getElementById('s3-titel'); if (p && p.beispiel && t && !t.querySelector('.nu-ueber')) t.insertAdjacentHTML('afterbegin', '<button class="nu-ueber" data-akt="nuUebernehmen">Beispiel · Als mein Projekt übernehmen</button>'); };

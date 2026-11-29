@@ -616,3 +616,32 @@ body.s3-vollbild .nav,body.s3-vollbild #mikro-knopf,body.s3-vollbild #sprech-kno
 @media print{body *{visibility:hidden}.pm,.pm *{visibility:visible}.pm{position:absolute;left:0;top:0;width:100%}.pm-knoepfe{display:none !important}.pm-blatt{box-shadow:none;page-break-after:always;border:1px solid #ccc}}
 .hl-gross{display:flex;flex-direction:column;padding:12px 14px;border-radius:14px;background:#efeaff;color:#2a1f6b;margin:8px 0}.hl-gross span{font-size:12px;font-weight:600}.hl-gross b{font-size:34px;line-height:1.1}.hl-gross em{font-style:normal;font-size:12px}
 .hl-tab td b{white-space:nowrap}
+/* ---------- Neuer Aufbau: Start, Galerie, Ideen-Karten ---------- */
+.nu-start{padding:14px 14px 90px}
+.nu-leiste{display:flex;justify-content:flex-end;margin:28px 0 6px}.nu-kopf{margin:4px 2px 14px}.nu-kopf h1{margin:2px 0 0;font-size:26px;letter-spacing:-.02em;line-height:1.1}
+.nu-marke{font:700 11px system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;opacity:.7}
+.nu-zwei{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
+.nu-gross{display:flex;flex-direction:column;gap:4px;padding:16px 14px;border-radius:18px;background:var(--karte,#1c1f24);color:inherit;text-decoration:none;border:1px solid rgba(255,255,255,.08);min-height:96px}
+.nu-gross b{font-size:16px}.nu-gross span{font-size:12px;opacity:.75}.nu-gross.dunkel{background:#f2f2f2;color:#111}
+.nu-h{margin:20px 2px 8px;font-size:15px}.nu-h2{margin:-4px 2px 10px}
+.nu-reihe{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.nu-reihe::-webkit-scrollbar{display:none}
+.nu-raster{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.nu-pkarte{flex:none;width:170px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:8px;border-radius:16px;border:1px solid rgba(255,255,255,.1);background:var(--karte,#1c1f24);color:inherit}
+.nu-raster .nu-pkarte{width:auto}
+.nu-pbild{width:100%;height:86px;border-radius:12px;background:#0e1014;display:flex;align-items:center;justify-content:center;margin-bottom:4px;overflow:hidden;font-size:12px;opacity:.95}
+.nu-pbild svg{width:88%;height:84%}.nu-pbild polygon{fill:rgba(242,196,140,.25);stroke:#f2c48c;stroke-width:1.2}
+.nu-galerie{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.nu-bsp{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px;border-radius:14px;border:1px solid rgba(255,255,255,.1);background:var(--karte,#1c1f24);color:inherit;min-height:84px}
+.nu-bsp b{font-size:12.5px;line-height:1.2}.nu-bsp span{font-size:10.5px;opacity:.7}.nu-bsp-bild{font-size:24px;opacity:1 !important;margin-bottom:4px}.nu-bsp.klein{min-height:0;padding:12px 10px}
+.nu-neu .nu-weg{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;text-align:left;padding:16px;border-radius:16px;border:1px solid rgba(255,255,255,.12);background:var(--karte,#1c1f24);color:inherit;margin-bottom:10px}
+.nu-weg b{font-size:16px}.nu-weg span{font-size:12.5px;opacity:.75}
+.nu-ideen{margin:0 0 8px}.nu-ideen-kopf{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.nu-ideen-kopf select{flex:1;min-width:0;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(14,16,20,.6);color:#fff;padding:7px 10px;font:600 12px system-ui,sans-serif}
+.nu-x{border:0;background:rgba(14,16,20,.6);color:#fff;width:32px;height:32px;border-radius:50%;font-size:18px}
+.nu-karten{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:2px}.nu-karten::-webkit-scrollbar{display:none}
+.nu-karte{flex:none;width:200px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:10px 12px;border-radius:14px;background:rgba(14,16,20,.72);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.18);color:#fff}
+.nu-karte b{font-size:13px}.nu-karte span{font-size:11px;color:#c9c9c9;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.nu-karte em{font-style:normal;font-size:11px;color:#f2c48c}
+.nu-karte.an{background:#fff;color:#111}.nu-karte.an span{color:#444}.nu-karte.leer{width:150px;opacity:.8}
+.nu-weiter{align-self:flex-start;margin-top:6px;border:0;border-radius:999px;padding:7px 14px;background:#f2c48c;color:#111;font:700 12px system-ui,sans-serif}
+.nu-ueber{align-self:flex-start;margin-bottom:6px;border:1px dashed rgba(255,255,255,.5);border-radius:999px;padding:5px 12px;background:rgba(14,16,20,.6);color:#fff;font:600 11px system-ui,sans-serif}
+.s3-voll .nu-ideen-knopf{background:#f2c48c;color:#111;border-color:#f2c48c}

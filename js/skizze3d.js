@@ -434,7 +434,7 @@ function s3WeltBauen(v, praes) {
     const weg = new T.Mesh(new T.PlaneGeometry(x2 - x1 + 2 * o + 0.6, 1.4), M('#2b2d31', { roughness: 0.9 })); weg.rotation.x = -Math.PI / 2; weg.position.set((x1 + x2) / 2, -0.015, z2 + o + 0.9); welt.add(weg);
     const terr = new T.Mesh(new T.BoxGeometry(0.9, 0.04, z2 - z1), M('#4a3b2f', { roughness: 0.8 })); terr.position.set(x2 + 0.55, 0.0, (z1 + z2) / 2); terr.receiveShadow = true; welt.add(terr); }
   /* Lampen */
-  const warm = praes ? 2.2 : S3.abend ? 1.6 : 0.35, lampen = praes && (d.decke.lampe || 'pendel') === 'keine' ? 'spots' : (d.decke.lampe || 'pendel');
+  const warm = praes ? 1.1 : S3.abend ? 1.2 : 0.35, lampen = praes && (d.decke.lampe || 'pendel') === 'keine' ? 'spots' : (d.decke.lampe || 'pendel');
   G.flaechen.slice(0, 8).forEach((poly) => { const [mx, mz] = skMitte(poly);
     if (lampen === 'pendel') { const cord = box(0.01, 0.7, 0.01, '#222', mx, H - 0.35, mz); const sch = new T.Mesh(new T.ConeGeometry(0.22, 0.24, 28, 1, true), M('#2b2b2b', { side: T.DoubleSide, roughness: 0.4 })); sch.position.set(mx, H - 0.8, mz); welt.add(sch); const bir = new T.Mesh(new T.SphereGeometry(0.05, 12, 8), s3Glueh(T, '#fff2d6')); bir.position.set(mx, H - 0.86, mz); welt.add(bir); const pl = new T.PointLight(0xffd9a8, warm, 9, 1.6); pl.position.set(mx, H - 0.9, mz); welt.add(pl); v.decke.push(cord, sch); }
     if (lampen === 'spots') { const pl = new T.PointLight(0xffe2b8, warm * 0.9, 9, 1.6); pl.position.set(mx, H - 0.3, mz); welt.add(pl); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => { const sp = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 0.01, 16), s3Glueh(T, '#fff4dc')); sp.position.set(mx + a * Math.sqrt(skFlaeche(poly)) / 4, H - 0.01, mz + b * Math.sqrt(skFlaeche(poly)) / 4); welt.add(sp); v.decke.push(sp); }); }
@@ -757,7 +757,7 @@ function s3Composer(v) {
     c.addPass(new T.RenderPass(v.sc, v.cam));
     const ao = new T.GTAOPass(v.sc, v.cam, w, h); ao.updateGtaoMaterial({ radius: S3.modus === 'laufen' ? 0.35 : 0.6, distanceExponent: 1.5, thickness: 1, scale: 1.2 }); ao.blendIntensity = 0.85; c.addPass(ao);
     const nacht = S3.modus === 'praes' || S3.abend;
-    if (nacht) c.addPass(new T.UnrealBloomPass(new T.Vector2(w, h), 0.55, 0.4, 2.5)); // tagsüber kein Lichtschein – sonst wirkt der Raum milchig
+    if (nacht && S3.modus !== 'praes') c.addPass(new T.UnrealBloomPass(new T.Vector2(w, h), 0.4, 0.35, 4.5)); // tagsüber kein Lichtschein – sonst wirkt der Raum milchig
     c.addPass(new T.OutputPass());
     v.composer = c;
   } catch (e) { console.warn('Nachbearbeitung aus', e); v.composer = null; }
