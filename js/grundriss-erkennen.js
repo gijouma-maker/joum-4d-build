@@ -236,3 +236,36 @@ AKT.grFertig = (dd) => {
 };
 /* Vorbereitet für später: eigener Server (Open-Source-Modell, keine Kosten pro Aufruf) */
 AKT.grServer = async () => { if (!KONFIG.kiServer || !GR.bild) return; try { const blob = await new Promise((r) => GR.bild.toBlob(r, 'image/jpeg', 0.85)); const res = await fetch(KONFIG.kiServer.replace(/\/$/, '') + '/grundriss', { method: 'POST', body: blob, headers: { 'Content-Type': 'image/jpeg' } }); const j = await res.json(); if (j && Array.isArray(j.linien)) { GR.linien = j.linien; GR.oeff = j.oeff || []; GR.raeume = skSchleifen(GR.linien); GR.raumNamen = GR.raeume.map(() => null); if (j.cmPx) { GR.cmPx = j.cmPx; GR.massQuelle = 'dem KI-Server'; } render(); } } catch (e) { info('Der KI-Server ist gerade nicht erreichbar – die Erkennung im Handy bleibt.'); } };
+
+/* ---------- Treppenplan einlesen (Hersteller-Zeichnung, PDF/Foto/Screenshot) → Treppen-Planer ----------
+   Liest das Schriftfeld: Geschosshöhe, Deckenstärke, Steigungshöhe, Auftrittsbreite, Laufbreite, Neigung, Kopfhöhe, Stufenzahl. */
+function grZeilenBauen(texte) {
+  // Wörter mit gleicher Höhe zu Zeilen verbinden (Bezeichnung links, Wert rechts)
+  const w = texte.filter((t) => !t.zeile).slice().sort((a, b) => a.y - b.y || a.x - b.x), zeilen = [];
+  w.forEach((t) => { const z = zeilen.find((q) => Math.abs(q.y - t.y) < Math.max(6, (t.h || 10) * 0.6)); if (z) z.teile.push(t); else zeilen.push({ y: t.y, teile: [t] }); });
+  return zeilen.map((z) => z.teile.sort((a, b) => a.x - b.x).map((t) => t.s).join(' ')).concat(texte.filter((t) => t.zeile).map((t) => t.s));
+}
+function grMassCm(txt) { const m = txt.match(/(\d{1,5}(?:[.,]\d{1,2})?)\s*(mm|cm|m)?\b/i); if (!m) return 0; let v = parseFloat(m[1].replace(',', '.')); const e = (m[2] || '').toLowerCase(); if (e === 'mm' || (!e && v > 400)) v /= 10; else if (e === 'm') v *= 100; return Math.round(v * 10) / 10; }
+function grTreppeAuswerten(texte) {
+  const zeilen = grZeilenBauen(texte), W = {};
+  const such = (re) => { for (const z of zeilen) { const m = z.match(re); if (m) { const rest = z.slice(m.index + m[0].length).replace(/^[\s:=.]+/, ''); const cm = grMassCm(rest); if (cm) return { cm, roh: z }; } } return null; };
+  const H = such(/gescho\S*\s*h[öo]he|geschossh|etagenh/i), d = such(/decken\s*st[äa]rke|deckendicke/i), s = such(/steigungs?\s*h[öo]he|steigung\b/i), a = such(/auftritt\S*\s*(breite|tiefe)?|auftritt/i), b = such(/laufbreite|treppenbreite/i), k = such(/kopfh[öo]he/i);
+  const neig = zeilen.map((z) => z.match(/neigung\S*\s*[:=]?\s*(\d{1,2}(?:[.,]\d+)?)/i)).find(Boolean);
+  if (H) W.H = H.cm; if (d) W.d = d.cm; if (s && s.cm > 10 && s.cm < 30) W.s = s.cm; if (a && a.cm > 15 && a.cm < 45) W.a = a.cm; if (b && b.cm > 50 && b.cm < 200) W.b = b.cm; if (k) W.kopf = k.cm; if (neig) W.neigung = parseFloat(neig[1].replace(',', '.'));
+  // Stufenzahl: aus Höhe/Steigung, sonst höchste Stufennummer in der Zeichnung
+  if (W.H && W.s) W.n = Math.round(W.H / W.s);
+  else { const nr = texte.map((t) => (/^\d{1,2}$/.test(t.s) ? +t.s : 0)).filter((x) => x > 2 && x < 25); if (nr.length > 3) W.n = Math.max(...nr); }
+  if (zeilen.some((z) => /wendelung\s*:?\s*(viertel|halb|1\/4|1\/2|\d)/i.test(z) || /viertelgewendelt|halbgewendelt|wendeltreppe/i.test(z))) W.gewendelt = true;
+  return W;
+}
+async function grTreppeLesen(datei, fort) {
+  fort = fort || (() => {});
+  fort('Datei wird gelesen …', 0.1); const { canvas: roh, texte, pdf } = await grDateiLesen(datei);
+  let tx = texte;
+  if (!tx.length) { const zs = grZuschnitt(roh); const c = zs.canvas;
+    // für das kleine Schriftfeld höher auflösen
+    const gr = document.createElement('canvas'), f = Math.min(2, 2400 / Math.max(c.width, c.height)); gr.width = Math.round(c.width * f); gr.height = Math.round(c.height * f); const g2 = gr.getContext('2d'); g2.imageSmoothingQuality = 'high'; g2.drawImage(c, 0, 0, gr.width, gr.height);
+    fort('Texte werden gelesen …', 0.3); tx = await grTexteErkennen(gr, (st, p) => fort('Texte werden gelesen …', 0.3 + p * 0.6)); }
+  fort('Werte werden ausgewertet …', 0.95);
+  return grTreppeAuswerten(tx);
+}

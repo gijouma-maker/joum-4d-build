@@ -163,8 +163,10 @@ route('treppe', () => {
   const feld = (k, t, v, hint) => `<label class="feld">${t}<input inputmode="decimal" data-ein="trpZahl" data-k="${k}" value="${v || ''}" placeholder="${hint || ''}"></label>`;
   const tuer = (k, t, wo) => `<div class="unter">${t}</div><div class="zeile wrap">${TUER_POS.map(([v, tt]) => `<button class="chip ${T[k].pos === v ? 'an' : ''}" data-akt="trpTuer" data-t="${k}" data-f="pos" data-v="${v}">${tt}</button>`).join('')}</div>
     ${T[k].pos !== 'keine' ? `<div class="raster3">${feld(k + '.abstand', 'Abstand zur ' + wo + ' (cm)', T[k].abstand)}${feld(k + '.breite', 'Türbreite (cm)', T[k].breite)}<div class="feld">Tür geht auf<div class="zeile wrap"><button class="chip ${T[k].auf === 'zur' ? 'an' : ''}" data-akt="trpTuer" data-t="${k}" data-f="auf" data-v="zur">zur Treppe</button><button class="chip ${T[k].auf === 'weg' ? 'an' : ''}" data-akt="trpTuer" data-t="${k}" data-f="auf" data-v="weg">weg</button></div></div></div>` : ''}`;
-  const sym = { fehler: '✗', warnung: '!', ok: '✓', info: 'ℹ' };
+  const zeichen = { fehler: '✗', warnung: '!', ok: '✓', info: 'ℹ' };
   return kopf('Treppe planen', 'DIN 18065 · Bauordnung', '#/raum/treppenhaus') + `<div class="inhalt treppe">
+    <section class="karte trp-einlesen"><b>Treppenplan vom Hersteller oder Architekten?</b><p class="klein">PDF, Foto oder Screenshot hochladen – Geschosshöhe, Steigung, Auftritt, Laufbreite und Stufenzahl werden übernommen und nach DIN 18065 geprüft.</p>
+      ${dateiKnopf('Treppenplan einlesen', 'trpPlan', {}, { accept: 'image/*,application/pdf,.pdf' })}<div id="trp-fort" class="gr-fort" hidden><i></i><span></span></div>${T.quelle ? `<p class="klein grau">Übernommen aus: ${esc(T.quelle)}</p>` : ''}</section>
     <section class="karte treppe-ergebnis ${r.fehler ? 'rot' : 'gruen'}">
       <div class="gross">${r.n} Steigungen à ${zahl(r1(r.s))} cm</div>
       <div>Auftritt ${zahl(r1(r.a))} cm · Schrittmaß ${zahl(r1(r.sm))} cm · Lauflänge ${zahl(r.len / 100)} m</div>
@@ -172,7 +174,7 @@ route('treppe', () => {
     </section>
     <div class="unter">Seitenansicht</div>${treppeSchnitt(T, r)}
     <div class="unter">Von oben</div>${treppeGrundriss(T, r)}
-    <section class="karte"><h3>Prüfung</h3><ul class="trp-pruef">${r.P.filter((x) => x.stufe !== 'info').map((x) => `<li class="${x.stufe}"><span>${sym[x.stufe]} ${esc(x.text)}<small>${esc(x.norm)}${lernZaehler(x.regel) ? ` · von dir ${lernZaehler(x.regel)}× angezweifelt – bitte Fachmann fragen` : ''}</small></span>${x.stufe !== 'ok' ? `<span class="urteil"><button class="mini" data-akt="trpUrteil" data-r="${x.regel}" data-u="richtig" aria-label="Hinweis stimmt">${sym('daumenHoch')}</button><button class="mini" data-akt="trpUrteil" data-r="${x.regel}" data-u="falsch" aria-label="Hinweis passt nicht">${sym('daumenRunter')}</button></span>` : ''}</li>`).join('')}</ul></section>
+    <section class="karte"><h3>Prüfung</h3><ul class="trp-pruef">${r.P.filter((x) => x.stufe !== 'info').map((x) => `<li class="${x.stufe}"><span>${zeichen[x.stufe]} ${esc(x.text)}<small>${esc(x.norm)}${lernZaehler(x.regel) ? ` · von dir ${lernZaehler(x.regel)}× angezweifelt – bitte Fachmann fragen` : ''}</small></span>${x.stufe !== 'ok' ? `<span class="urteil"><button class="mini" data-akt="trpUrteil" data-r="${x.regel}" data-u="richtig" aria-label="Hinweis stimmt">${sym('daumenHoch')}</button><button class="mini" data-akt="trpUrteil" data-r="${x.regel}" data-u="falsch" aria-label="Hinweis passt nicht">${sym('daumenRunter')}</button></span>` : ''}</li>`).join('')}</ul></section>
     <section class="karte"><h3>KI-Vorschläge</h3><p class="klein">Ich habe alle Stufenzahlen und Treppenformen für deine Maße durchgerechnet${gel ? ` – und berücksichtige, dass du bisher Stufen um ${zahl(r1(gel.s))} cm gewählt hast` : ''}:</p>
       ${vs.map((v) => `<div class="trp-vorschlag ${v.r.fehler ? '' : 'ok'}"><div style="flex:1"><b>${esc(TREPPE_FORMEN.find((f) => f[0] === v.form)[1])}: ${v.n} × ${zahl(r1(v.r.s))} cm, Auftritt ${zahl(v.a)} cm</b><div class="klein">${v.r.fehler ? '✗ ' + v.r.fehler + ' Problem(e): ' + esc(v.r.P.find((x) => x.stufe === 'fehler').text) : '✓ normgerecht'} · ${zahl(v.r.len / 100)} × ${zahl(v.r.wid / 100)} m · Öffnung mind. ${Math.ceil(v.r.ohMin)} cm</div></div><button class="btn hell" data-akt="trpNehmen" data-f="${v.form}" data-n="${v.n}" data-a="${v.a}">Nehmen</button></div>`).join('')}
     </section>
@@ -196,6 +198,23 @@ EIN.trpZahl = (v, d) => aendern(() => {
   const T = treppeStart(), n = v === '' ? 0 : parseZahl(v);
   if (d.k.includes('.')) { const [a, b] = d.k.split('.'); T[a][b] = n; } else T[d.k] = n;
 }, 'Treppe geändert');
+EIN.trpPlan = async (v, d, el) => {
+  const f = el && el.files && el.files[0]; if (!f) return;
+  const box = document.getElementById('trp-fort'), zeig = (t, p) => { if (!box) return; box.hidden = false; box.querySelector('span').textContent = t; box.querySelector('i').style.width = Math.round(p * 100) + '%'; };
+  let W; try { W = await grTreppeLesen(f, zeig); } catch (e) { console.warn(e); return info('Der Plan konnte nicht gelesen werden. Bitte ein schärferes Bild oder die PDF wählen.'); }
+  const teile = [];
+  aendern(() => { const T = treppeStart();
+    if (W.H) { T.H = W.H; teile.push('Geschosshöhe ' + zahl(W.H) + ' cm'); }
+    if (W.d) { T.d = W.d; teile.push('Decke ' + zahl(W.d) + ' cm'); }
+    if (W.n) { T.n = W.n; teile.push(W.n + ' Steigungen' + (W.s ? ' à ' + zahl(W.s) + ' cm' : '')); }
+    if (W.a) { T.a = W.a; teile.push('Auftritt ' + zahl(W.a) + ' cm'); }
+    if (W.b) { T.b = W.b; teile.push('Laufbreite ' + zahl(W.b) + ' cm'); }
+    if (W.gewendelt) T.form = 'viertel';
+    T.quelle = (f.name || 'Treppenplan') + (W.neigung ? ' · Neigung ' + zahl(W.neigung) + '°' : '') + (W.kopf ? ' · Kopfhöhe laut Plan ' + zahl(W.kopf) + ' cm' : '');
+  }, 'Treppenplan übernommen');
+  if (!teile.length) info('Im Plan wurden keine Treppenwerte gefunden. Tipp: das Schriftfeld (Geschosshöhe, Steigungshöhe, Auftritt) scharf fotografieren oder die PDF nehmen.');
+  else info('Übernommen: ' + teile.join(', ') + '. Bitte kurz prüfen – die Werte stehen unten bei „Gebäude & Treppe“. Kopfhöhe und Deckenöffnung prüft die App mit deinen Raummaßen.');
+};
 AKT.trpWahl = (d) => aendern(() => { treppeStart()[d.k] = d.v; }, 'Treppe geändert');
 AKT.trpTuer = (d) => aendern(() => { treppeStart()[d.t][d.f] = d.v; }, 'Tür geändert');
 AKT.trpNehmen = (d) => {
