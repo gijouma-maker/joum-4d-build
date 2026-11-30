@@ -147,6 +147,7 @@ Heute (v69) läuft die Erkennung komplett im Handy mit Faustregeln. Grenze: unge
 - ☐ Fotorealistische Bilder und KI-Videos aus dem 3D-Raum/Garten (3D-Bild + Stil als Vorlage an ein KI-Bild-/Videomodell). Kosten je Bild/Video, Limits im Abo; Kunden bleiben in der App (kein Konto bei Drittanbietern).
 - ☐ Installationsplan als PDF für Elektriker und Sanitär (Leitungen zur Kücheninsel, Bad, Lüftung) – aus den Regeln der App erzeugt.
 - ☐ Hersteller-Daten für Küchengeräte (Muldenlüfter-Maße, Abluft/Umluft-Sets, Kochfeld-Anschlusswerte) über Händler-/Hersteller-Feeds.
+- ☐ **CLI-Anything (HKUDS, Open Source, Apache-2.0/MIT – Lizenz vor Nutzung prüfen) – nur für den eigenen Festpreis-Server (6a), nicht in der App:** macht Desktop-Programme (z. B. Blender, GIMP, LibreOffice) per KI-Agent steuerbar. Möglicher Nutzen: Blender auf dem eigenen Server rendert fotorealistische Bilder/Videos aus unseren 3D-Daten (Export als glTF) → kostenlos pro Abruf, nur Serverkosten; GIMP/LibreOffice für Planmappen/Angebote als PDF. Erst prüfen, wenn ein Server da ist; Warteschlange + Limits je Kunde
 - ☐ Zeitaufwand (Anfänger/Fortgeschritten/Profi): Richtwerte später mit echten Zeiten aus abgeschlossenen Aufträgen verbessern (Server sammelt anonymisiert: Arbeit, Menge, Stunden). Handwerker-Angebote können den Profi-Aufwand übernehmen.
 
 ## Erledigt in der App (ohne Server)
