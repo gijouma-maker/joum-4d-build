@@ -47,6 +47,7 @@ function nuAllesEinrichten(p) { const d = s3Daten(p), G = s3Geo(d); G.raeume.for
 AKT.s3Ideen = () => { S3.ideen = !S3.ideen; nuIdeenZeigen(); };
 function nuIdeenZeigen() {
   const box = document.getElementById('s3-ideen'), p = projekt(S3.pid); if (!box || !p) return;
+  const voll = document.querySelector('.s3-voll'); if (voll) voll.classList.toggle('ideen-an', !!S3.ideen); // Steuerkreuz rutscht über die Karten
   if (!S3.ideen) { box.innerHTML = ''; box.hidden = true; return; }
   const d = s3Daten(p), key = S3.raum, ei = (d.einr && d.einr[key]) || {}, r = s3Geo(d).raeume.find((x) => x.key === key); const typ = ei.typ || nuTyp(r && r.name), stil = d.stil || 'hell';
   const { vs, nicht } = nuVarianten(p, key, typ, stil);

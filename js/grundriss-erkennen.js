@@ -249,7 +249,7 @@ AKT.grNeu = () => { GR.bild = null; GR.linien = []; render(); };
 AKT.grFertig = (dd) => {
   if (dd.w === '3d' && !GR.cmPx) { toast('Bitte zuerst die Länge der orangen Wand eingeben'); const i = document.querySelector('[data-ein="grMass"]'); if (i) i.focus(); return; }
   const p = projektAnlegen('wohnzimmer', null, { name: 'Mein Grundriss' }); grUebernehmen(p, dd.w !== 'nach'); speichern('Grundriss übernommen');
-  if (dd.w === '3d') { S3.modus = 'laufen'; S3.ideen = true; try { if (typeof nuAllesEinrichten === 'function') nuAllesEinrichten(p); } catch (e) {} speichern(); geh('#/skizze3d/' + p.id); }
+  if (dd.w === '3d') { S3.modus = 'laufen'; S3.ideen = false; try { if (typeof nuAllesEinrichten === 'function') nuAllesEinrichten(p); } catch (e) {} speichern(); geh('#/skizze3d/' + p.id); }
   else { toast(dd.w === 'nach' ? 'Plan liegt unter der Skizze – Wände nachziehen' : 'Prüfen: falsche Wand mit „Wand löschen“ antippen, fehlende ziehen'); geh('#/skizze/' + p.id); }
   GR.bild = null; GR.linien = [];
 };

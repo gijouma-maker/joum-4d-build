@@ -101,7 +101,7 @@ function skNaechste(x, y) {
   let best = null;
   skLinien().forEach(({ i, s }) => {
     const [[ax, ay], [bx, by]] = s, dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
-    const d = Math.hypot(ax + t * dx - x, ay + t * dy - y); if (d < 45 && (!best || d < best.d)) best = { i, d };
+    const d = Math.hypot(ax + t * dx - x, ay + t * dy - y); if (d < 45 / (SK.zoom || 1) && (!best || d < best.d)) best = { i, d };
   });
   return best ? best.i : null;
 }

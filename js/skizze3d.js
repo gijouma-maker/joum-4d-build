@@ -468,12 +468,22 @@ function s3FreierPlatz(d, radius, ausser) {
   return best ? [Math.round(best.x * 100) / 100, Math.round(best.z * 100) / 100] : G.mitte;
 }
 /* Start beim Durchlaufen: am Rand des größten Raums, Blick in den Raum (wie beim Hereinkommen) */
+function s3LaufFov(aspect) { if (aspect >= 1) return 70; const v = 2 * Math.atan(Math.tan(33 * Math.PI / 180) / aspect) * 180 / Math.PI; return Math.max(70, Math.min(100, v)); }
+/* Startpunkt im Raum: mit Abstand zu den Wänden (≥ 0,9 m wenn möglich) und mit Blick in die Richtung, in der man am weitesten sieht */
 function s3Startpunkt(d, nurPoly) {
   const G = s3Geo(d), poly = nurPoly || G.flaechen.slice().sort((a, b) => skFlaeche(b) - skFlaeche(a))[0], [cx, cz] = skMitte(poly); let best = null;
+  const offen = (w) => (d.oeff[w.i] || []).some((o) => o.typ === 'abriss');
+  const strahl = (x, z, dx, dz) => { let m = 30; G.waende.forEach((w) => { if (offen(w)) return; const ex = w.bx - w.ax, ez = w.bz - w.az, den = dx * ez - dz * ex; if (Math.abs(den) < 1e-9) return; const t = ((w.ax - x) * ez - (w.az - z) * ex) / den, u = ((w.ax - x) * dz - (w.az - z) * dx) / den; if (t > 0.05 && u >= -0.01 && u <= 1.01) m = Math.min(m, t); }); return m; };
   let x1 = 1e9, x2 = -1e9, z1 = 1e9, z2 = -1e9; poly.forEach(([x, z]) => { x1 = Math.min(x1, x); x2 = Math.max(x2, x); z1 = Math.min(z1, z); z2 = Math.max(z2, z); });
-  for (let x = x1 + 0.1; x < x2; x += 0.2) for (let z = z1 + 0.1; z < z2; z += 0.2) { if (!s3Innen(poly, x, z)) continue; let a = 1e9; G.waende.forEach((w) => { const t = Math.max(0, Math.min(w.L, (x - w.ax) * w.ux + (z - w.az) * w.uz)); a = Math.min(a, Math.hypot(w.ax + w.ux * t - x, w.az + w.uz * t - z)); }); if (a < 0.55) continue; const sc = Math.hypot(x - cx, z - cz) - Math.max(0, a - 0.9) * 2; if (!best || sc > best.sc) best = { x, z, sc }; }
+  const schritt = Math.max(0.2, Math.max(x2 - x1, z2 - z1) / 30);
+  for (const minAb of [0.9, 0.55, 0.3]) {
+    for (let x = x1 + schritt / 2; x < x2; x += schritt) for (let z = z1 + schritt / 2; z < z2; z += schritt) {
+      if (!s3Innen(poly, x, z)) continue; let a = 1e9; G.waende.forEach((w) => { if (offen(w)) return; const t = Math.max(0, Math.min(w.L, (x - w.ax) * w.ux + (z - w.az) * w.uz)); a = Math.min(a, Math.hypot(w.ax + w.ux * t - x, w.az + w.uz * t - z)); }); if (a < minAb) continue;
+      for (let k = 0; k < 12; k++) { const yaw = k / 12 * Math.PI * 2, dx = -Math.sin(yaw), dz = -Math.cos(yaw), frei = strahl(x, z, dx, dz), zurMitte = Math.hypot(cx - x, cz - z) > 0.3 ? ((cx - x) * dx + (cz - z) * dz) / Math.hypot(cx - x, cz - z) : 0;
+        const sc = Math.min(frei, 9) + Math.min(a, 1.5) * 1.2 + zurMitte * 0.8; if (!best || sc > best.sc) best = { x, z, yaw, sc }; } }
+    if (best) break; }
   if (!best) return [cx, cz, 0];
-  return [best.x, best.z, Math.atan2(-(cx - best.x), -(cz - best.z))];
+  return [best.x, best.z, best.yaw];
 }
 /* ---------- Ansicht von oben (Puppenhaus) ---------- */
 function s3Oben() {
@@ -489,7 +499,7 @@ function s3Kreuzt(ax, az, bx, bz) { const v = S3.v; return v.mauern.some(([x1, y
 function s3MoebelIm(x, z) { const v = S3.v; return v.d.moebel.find((m) => { if (m.h < 12) return false; const a = (m.rot || 0) * Math.PI / 180, dx = x - m.x, dz = z - m.z, lx = dx * Math.cos(a) + dz * Math.sin(a), lz = -dx * Math.sin(a) + dz * Math.cos(a); return Math.abs(lx) < m.w / 200 + 0.15 && Math.abs(lz) < m.d / 200 + 0.15; }); }
 function s3Laufen() {
   const v = S3.v, box = v.box, el = v.r.domElement, cam = v.cam;
-  el.style.touchAction = 'none'; cam.fov = cam.aspect < 0.8 ? 82 : 70; cam.updateProjectionMatrix();
+  el.style.touchAction = 'none'; cam.fov = s3LaufFov(cam.aspect); cam.updateProjectionMatrix(); // im Hochformat seitlich ~66° statt 45° (Tunnelblick)
   let [px, pz, yaw] = s3Startpunkt(v.d), pitch = -0.12;
   if (S3.pos && S3.pos.pid === v.p.id) ({ px, pz, yaw } = S3.pos);
   const merk = () => { S3.pos = { pid: v.p.id, px, pz, yaw }; };
