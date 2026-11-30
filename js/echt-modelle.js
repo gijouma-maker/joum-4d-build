@@ -5,8 +5,8 @@
    Das Klötzchen-Modell erscheint sofort, das echte Modell wird bei Bedarf nachgeladen und ersetzt es (Datei bleibt im Cache). */
 const ECHT = [
   [/Ledersofa|Sofa Leder|Chesterfield/, 'SheenWoodLeatherSofa'],
-  [/^(Sofa|Couch|Ecksofa|Schlafsofa|Sofa \d)/, 'GlamVelvetSofa'],
-  [/Ohrensessel|Barock|Polsterstuhl/, 'ChairDamaskPurplegold'],
+  [/^(Sofa|Couch(?!tisch)|Ecksofa|Schlafsofa|Sofa \d)/, 'GlamVelvetSofa'],
+  [/Ohrensessel|Barockstuhl|Barock-Stuhl|Polsterstuhl/, 'ChairDamaskPurplegold'],
   [/Sessel|Lesesessel|Loungesessel/, 'SheenChair'],
   [/Pflanze groß|Zimmerpflanze|Pflanze$|Monstera|Ficus/, 'DiffuseTransmissionPlant'],
   [/Vase|Blumen/, 'GlassVaseFlowers']

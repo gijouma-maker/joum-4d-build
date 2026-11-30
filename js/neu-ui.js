@@ -33,9 +33,24 @@ function nuVarianten(p, key, typ, stil) {
   let erg = { vs: [] }; try { erg = studioVarianten(o); } catch (e) { console.warn(e); }
   return { vs: erg.vs || [], R, nicht: erg.nicht || [] };
 }
+// Ersatz, wenn keine Designer-Variante in den Raum passt (kleine/verwinkelte Räume): schlichte Grundausstattung statt leerem Raum.
+// Studio-Koordinaten in cm: Tür links (x = 0), Rückwand bei y = T; rot 0 = Front zeigt nach +y
+function nuGrundausstattung(typ, B, T) {
+  const L = [], add = (n, g, w, d, h, x, y, rot) => { if (x < 0 || y < 0 || x + (rot % 180 ? d : w) > B + 1 || y + (rot % 180 ? w : d) > T + 1) return; L.push({ n, g, w, d, h, x: Math.round(x), y: Math.round(y), rot: rot || 0 }); };
+  if (/wohn/.test(typ)) { const sw = B >= 280 ? 210 : B >= 220 ? 180 : 150, x0 = Math.max(60, (B - sw) / 2 + 20);
+    add('Teppich', 'Deko', Math.min(200, B - 80), 140, 1, (B - Math.min(200, B - 80)) / 2 + 20, T - 240, 0);
+    add(sw >= 180 ? 'Sofa 3-Sitzer' : 'Sofa 2-Sitzer', 'Möbel', sw, 90, 85, x0, T - 95, 180);
+    if (T >= 300) add('Couchtisch', 'Möbel', 100, 60, 40, (B - 100) / 2 + 20, T - 200, 0);
+    add('TV-Lowboard', 'Möbel', Math.min(160, B - 120), 40, 50, (B - Math.min(160, B - 120)) / 2 + 20, 5, 0);
+    add('Pflanze groß', 'Deko', 50, 50, 150, B - 55, 5, 0); add('Stehleuchte', 'Deko', 40, 40, 160, B - 45, T - 50, 0); }
+  else if (/winter|garten/.test(typ)) { add('Sessel', 'Möbel', 80, 80, 80, B / 2 - 90, T / 2 - 40, 0); add('Sessel', 'Möbel', 80, 80, 80, B / 2 + 10, T / 2 - 40, 0); add('Beistelltisch', 'Möbel', 50, 50, 50, B / 2 - 25, T / 2 + 50, 0); add('Pflanze groß', 'Deko', 50, 50, 150, B - 55, 5, 0); add('Pflanze groß', 'Deko', 50, 50, 150, B - 55, T - 55, 0); }
+  else if (/ess/.test(typ)) { add('Esstisch', 'Möbel', 160, 90, 75, (B - 160) / 2 + 20, (T - 90) / 2, 0); add('Pflanze groß', 'Deko', 50, 50, 150, B - 55, 5, 0); }
+  else { add('Teppich', 'Deko', Math.min(160, B - 80), 120, 1, (B - Math.min(160, B - 80)) / 2 + 20, (T - 120) / 2, 0); add('Pflanze groß', 'Deko', 50, 50, 150, B - 55, 5, 0); }
+  return L;
+}
 function nuEinrichten(p, key, idx, typ, stil) {
   const d = s3Daten(p); d.einr = d.einr || {}; typ = typ || (d.einr[key] && d.einr[key].typ) || nuTyp((s3Geo(d).raeume.find((x) => x.key === key) || {}).name); stil = stil || d.stil || 'hell';
-  const { vs, R } = nuVarianten(p, key, typ, stil); if (!vs.length) return false; const v = vs[Math.min(idx || 0, vs.length - 1)];
+  let { vs, R } = nuVarianten(p, key, typ, stil); if (!vs.length && R) { const B = R.seite % 2 ? R.T : R.B, T = R.seite % 2 ? R.B : R.T, plan = nuGrundausstattung(typ, B, T); if (plan.length) vs = [{ titel: 'Grundausstattung', plan }]; } if (!vs.length) return false; const v = vs[Math.min(idx || 0, vs.length - 1)];
   d.moebel = (d.moebel || []).filter((m) => m.raum !== key);
   v.plan.forEach((e) => { if (ebene(e.n) === 'decke' || /Rauchmelder|Deckenleuchte|Indirektes Licht|LED-Profil|Lüfter|Spots/.test(e.n)) return; const q = nuDrehen(e, R); d.moebel.push({ id: uid(), n: e.n, g: e.g, w: e.w, d: e.d, h: e.h, x: Math.round(q.x * 100) / 100, z: Math.round(q.z * 100) / 100, rot: q.rot, raum: key }); });
   d.einr[key] = { typ, idx: Math.min(idx || 0, vs.length - 1), titel: v.titel };

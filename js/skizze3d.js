@@ -352,7 +352,7 @@ function s3Start(p) {
   });
   const ro = () => { const w = box.clientWidth, h = box.clientHeight; if (w && h) { r.setSize(w, h); if (v.composer) v.composer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); } };
   window.addEventListener('resize', ro);
-  const loop = () => { if (!r.domElement.isConnected) { r.dispose(); window.removeEventListener('resize', ro); if (S3.v === v) S3.v = null; return; } if (v.pt) { s3PtSchritt(v); requestAnimationFrame(loop); return; } if (v.tick) v.tick(); if (v.composer) v.composer.render(); else r.render(sc, cam); if (v.nachBild) v.nachBild(); requestAnimationFrame(loop); };
+  const loop = () => { if (!r.domElement.isConnected) { r.dispose(); window.removeEventListener('resize', ro); if (S3.v === v) S3.v = null; return; } if (v.pt) { s3PtSchritt(v); requestAnimationFrame(loop); return; } if (v.tick) v.tick(); s3Blickversatz(v); if (v.composer) v.composer.render(); else r.render(sc, cam); if (v.nachBild) v.nachBild(); requestAnimationFrame(loop); };
   loop();
 }
 function s3Mat(spec, L, H, wo) {
@@ -469,19 +469,34 @@ function s3FreierPlatz(d, radius, ausser) {
   return best ? [Math.round(best.x * 100) / 100, Math.round(best.z * 100) / 100] : G.mitte;
 }
 /* Start beim Durchlaufen: am Rand des größten Raums, Blick in den Raum (wie beim Hereinkommen) */
+/* Die untere Bildschirmhälfte ist von Raumleiste/Knöpfen/Eingabeleiste verdeckt. Ohne Ausgleich liegt die Bildmitte (Horizont, Raum)
+   genau dort → man sieht nur Decke und obere Wände. Lösung: Bildmitte der Kamera in die Mitte des SICHTBAREN Bereichs verschieben. */
+function s3Blickversatz(v) {
+  const cam = v.cam, cv = v.r.domElement, W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+  const unten = document.querySelector('.s3-voll .s3-unten'), r0 = cv.getBoundingClientRect(); let sicht = H;
+  if (unten && !v.nachBild) { const t = unten.getBoundingClientRect().top - r0.top + 40; if (t > H * 0.35 && t < H * 0.98) sicht = t; } // +40: oberer Verlauf der Leiste ist durchsichtig
+  const basis = cam.userData.fovBasis; if (basis == null) return;
+  const key = [W, H, sicht, basis, !!v.nachBild].join('|'); if (v.versatzKey === key && Math.abs(cam.aspect - (v.versatzAsp || 0)) < 1e-6) return; v.versatzKey = key;
+  const vfov = basis === 'lauf' ? s3LaufFov(W / sicht) : basis, f = (sicht / 2) / Math.tan(vfov * Math.PI / 360), cy = sicht / 2;
+  if (sicht >= H - 1) { cam.clearViewOffset(); cam.aspect = W / H; cam.fov = 2 * Math.atan((H / 2) / f) * 180 / Math.PI; }
+  else { const vollH = 2 * (H - cy); cam.aspect = W / vollH; cam.fov = 2 * Math.atan((vollH / 2) / f) * 180 / Math.PI; cam.setViewOffset(W, vollH, 0, vollH / 2 - cy, W, H); }
+  cam.updateProjectionMatrix(); v.versatzAsp = cam.aspect;
+}
 function s3LaufFov(aspect) { if (aspect >= 1) return 70; const v = 2 * Math.atan(Math.tan(33 * Math.PI / 180) / aspect) * 180 / Math.PI; return Math.max(70, Math.min(100, v)); }
 /* Startpunkt im Raum: mit Abstand zu den Wänden (≥ 0,9 m wenn möglich) und mit Blick in die Richtung, in der man am weitesten sieht */
 function s3Startpunkt(d, nurPoly) {
-  const G = s3Geo(d), poly = nurPoly || G.flaechen.slice().sort((a, b) => skFlaeche(b) - skFlaeche(a))[0], [cx, cz] = skMitte(poly); let best = null;
+  const G = s3Geo(d), wohn = !nurPoly && (G.raeume.find((r) => /wohn/i.test(r.name || '')) || G.raeume.find((r) => /ess/i.test(r.name || ''))), poly = nurPoly || (wohn && wohn.poly) || G.flaechen.slice().sort((a, b) => skFlaeche(b) - skFlaeche(a))[0], [cx, cz] = skMitte(poly); let best = null; // Start im Wohnzimmer, sonst im größten Raum
   const offen = (w) => (d.oeff[w.i] || []).some((o) => o.typ === 'abriss');
   const strahl = (x, z, dx, dz) => { let m = 30; G.waende.forEach((w) => { if (offen(w)) return; const ex = w.bx - w.ax, ez = w.bz - w.az, den = dx * ez - dz * ex; if (Math.abs(den) < 1e-9) return; const t = ((w.ax - x) * ez - (w.az - z) * ex) / den, u = ((w.ax - x) * dz - (w.az - z) * dx) / den; if (t > 0.05 && u >= -0.01 && u <= 1.01) m = Math.min(m, t); }); return m; };
   let x1 = 1e9, x2 = -1e9, z1 = 1e9, z2 = -1e9; poly.forEach(([x, z]) => { x1 = Math.min(x1, x); x2 = Math.max(x2, x); z1 = Math.min(z1, z); z2 = Math.max(z2, z); });
   const schritt = Math.max(0.2, Math.max(x2 - x1, z2 - z1) / 30);
-  for (const minAb of [0.9, 0.55, 0.3]) {
+  // Wie ein Immobilienfoto: nahe einer Ecke stehen (≥ 0,6 m Abstand) und quer durch den Raum zur Mitte schauen → ganzer Raum im Bild
+  for (const minAb of [0.6, 0.4, 0.25]) {
     for (let x = x1 + schritt / 2; x < x2; x += schritt) for (let z = z1 + schritt / 2; z < z2; z += schritt) {
-      if (!s3Innen(poly, x, z)) continue; let a = 1e9; G.waende.forEach((w) => { if (offen(w)) return; const t = Math.max(0, Math.min(w.L, (x - w.ax) * w.ux + (z - w.az) * w.uz)); a = Math.min(a, Math.hypot(w.ax + w.ux * t - x, w.az + w.uz * t - z)); }); if (a < minAb) continue;
-      for (let k = 0; k < 12; k++) { const yaw = k / 12 * Math.PI * 2, dx = -Math.sin(yaw), dz = -Math.cos(yaw), frei = strahl(x, z, dx, dz), zurMitte = Math.hypot(cx - x, cz - z) > 0.3 ? ((cx - x) * dx + (cz - z) * dz) / Math.hypot(cx - x, cz - z) : 0;
-        const sc = Math.min(frei, 9) + Math.min(a, 1.5) * 1.2 + zurMitte * 0.8; if (!best || sc > best.sc) best = { x, z, yaw, sc }; } }
+      if (!s3Innen(poly, x, z)) continue; let a = 1e9; G.waende.forEach((w) => { if (offen(w)) return; const t = Math.max(0, Math.min(w.L, (x - w.ax) * w.ux + (z - w.az) * w.uz)); a = Math.min(a, Math.hypot(w.ax + w.ux * t - x, w.az + w.uz * t - z)); });
+      (d.moebel || []).forEach((m) => { if ((m.h || 0) < 30 || /Teppich|Bild|Spiegel/.test(m.n || '')) return; a = Math.min(a, Math.hypot(m.x - x, m.z - z) - Math.max(m.w || 0, m.d || 0) / 200); }); if (a < minAb) continue; // nicht in/direkt vor Möbeln starten
+      const dm = Math.hypot(cx - x, cz - z); if (dm < 0.5) continue; const dx = (cx - x) / dm, dz = (cz - z) / dm, frei = strahl(x, z, dx, dz); if (frei < dm * 0.95) continue; // Blick zur Mitte darf nicht verdeckt sein
+      const sc = dm * 1.0 + Math.min(frei, 9) * 0.5 + Math.min(a, 1.2) * 0.6; if (!best || sc > best.sc) best = { x, z, yaw: Math.atan2(-dx, -dz), sc }; }
     if (best) break; }
   if (!best) return [cx, cz, 0];
   return [best.x, best.z, best.yaw];
@@ -490,7 +505,7 @@ function s3Startpunkt(d, nurPoly) {
 function s3Oben() {
   const v = S3.v, T = v.T, G = v.G, gr = Math.max(G.B, G.T, 3);
   v.r.domElement.style.touchAction = '';
-  v.cam.fov = 48; v.cam.updateProjectionMatrix();
+  v.cam.fov = 48; v.cam.userData.fovBasis = 48; v.cam.updateProjectionMatrix();
   const hoch = (v.box.clientHeight || 400) > (v.box.clientWidth || 360) * 1.1 ? 1.45 : 1; v.cam.position.set(gr * 0.7 * hoch, (gr * 1.25 + 1.5) * hoch, gr * 1.15 * hoch);
   const ctl = v.ctl = new T.OrbitControls(v.cam, v.r.domElement); ctl.scrollDurch = true; ctl.target.set(0, 0.4, 0); ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI * 0.49; ctl.minDistance = 1.5; ctl.maxDistance = gr * 4 + 6;
   v.tick = () => ctl.update();
@@ -500,7 +515,7 @@ function s3Kreuzt(ax, az, bx, bz) { const v = S3.v; return v.mauern.some(([x1, y
 function s3MoebelIm(x, z) { const v = S3.v; return v.d.moebel.find((m) => { if (m.h < 12) return false; const a = (m.rot || 0) * Math.PI / 180, dx = x - m.x, dz = z - m.z, lx = dx * Math.cos(a) + dz * Math.sin(a), lz = -dx * Math.sin(a) + dz * Math.cos(a); return Math.abs(lx) < m.w / 200 + 0.15 && Math.abs(lz) < m.d / 200 + 0.15; }); }
 function s3Laufen() {
   const v = S3.v, box = v.box, el = v.r.domElement, cam = v.cam;
-  el.style.touchAction = 'none'; cam.fov = s3LaufFov(cam.aspect); cam.updateProjectionMatrix(); // im Hochformat seitlich ~66° statt 45° (Tunnelblick)
+  el.style.touchAction = 'none'; cam.fov = s3LaufFov(cam.aspect); cam.userData.fovBasis = 'lauf'; cam.updateProjectionMatrix(); // im Hochformat seitlich ~66° statt 45° (Tunnelblick)
   let [px, pz, yaw] = s3Startpunkt(v.d), pitch = -0.12;
   if (S3.pos && S3.pos.pid === v.p.id) ({ px, pz, yaw } = S3.pos);
   const merk = () => { S3.pos = { pid: v.p.id, px, pz, yaw }; };
@@ -708,7 +723,7 @@ function s3BodenZiel() { const d = s3D(), B = S3.blatt; if (S3.bodenAlle) { d.bo
 AKT.s3BodenWo = (dd) => { S3.bodenAlle = dd.w === 'alle'; s3BlattZeigen(); };
 function s3Praes() {
   const v = S3.v, T = v.T, G = v.G, gr = Math.max(G.B, G.T, 3);
-  v.r.domElement.style.touchAction = ''; v.cam.fov = 40; v.cam.updateProjectionMatrix();
+  v.r.domElement.style.touchAction = ''; v.cam.fov = 40; v.cam.userData.fovBasis = 40; v.cam.updateProjectionMatrix();
   const hoch = (v.box.clientHeight || 400) > (v.box.clientWidth || 360) * 1.1 ? 1.5 : 1.05;
   v.cam.position.set(gr * 0.15, (gr * 1.55 + 3) * hoch, gr * 0.62 * hoch);
   const ctl = v.ctl = new T.OrbitControls(v.cam, v.r.domElement); ctl.scrollDurch = true; ctl.target.set(0, 0, 0); ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI * 0.44; ctl.minDistance = 2; ctl.maxDistance = gr * 5 + 8;
