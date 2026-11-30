@@ -11,9 +11,9 @@ function umbDicke(p, d, i) { const l = d.linien[i]; return p && p.skizzeDicke &&
 function umbWandInfo(p, d, G, w) {
   const dicke = umbDicke(p, d, w.i), H = (d.H || 250) / 100, m2 = w.L * H;
   if (w.aussen) return { art: 'aussen', dicke, txt: 'Außenwand – trägt das Haus. Nur Öffnung mit Statiker und Bauamt, nicht komplett entfernen.', kosten: [4000, 9000] };
-  if (dicke >= 17) return { art: 'tragend', dicke, txt: `Wanddicke ca. ${dicke} cm – vermutlich tragend. Nur mit Statiker: Stahlträger/Unterzug, Abstützung während des Umbaus.`, kosten: [Math.round(2500 + w.L * 900), Math.round(5000 + w.L * 1600)], traeger: true };
+  if (dicke >= 17) return { art: 'tragend', dicke, txt: `Wanddicke ca. ${dicke} cm – vermutlich tragend. Nur mit Statiker: Stahlträger/Unterzug, Abstützung während des Umbaus.`, kosten: [Math.round(2000 + w.L * 500), Math.round(4500 + w.L * 1100)], traeger: true }; // Richtwert: Stahlträger + Abstützung + Statik, je Öffnung
   if (dicke > 0) return { art: 'leicht', dicke, txt: `Wanddicke ca. ${dicke} cm – vermutlich nichttragend (Trockenbau/dünnes Mauerwerk). Trotzdem vorher prüfen lassen (Leitungen, Decke).`, kosten: [Math.round(m2 * 60 + 400), Math.round(m2 * 130 + 900)] };
-  return { art: 'unklar', dicke: 0, txt: 'Wanddicke unbekannt – vor dem Abriss vom Statiker prüfen lassen, ob die Wand trägt.', kosten: [Math.round(m2 * 60 + 400), Math.round(5000 + w.L * 1600)], traeger: true };
+  return { art: 'unklar', dicke: 0, txt: 'Wanddicke unbekannt – vor dem Abriss vom Statiker prüfen lassen, ob die Wand trägt.', kosten: [Math.round(m2 * 60 + 400), Math.round(4500 + w.L * 1100)], traeger: true };
 }
 function umbIstOffen(d, i) { return (d.oeff[i] || []).some((o) => o.typ === 'abriss'); }
 function umbOeffnen(p, d, G, w) { const inf = umbWandInfo(p, d, G, w); if (inf.art === 'aussen') return false; d.oeff[w.i] = (d.oeff[w.i] || []).filter((o) => o.typ !== 'abriss' && !(S3OEFF[o.typ] || {}).geh); d.oeff[w.i].push({ typ: 'abriss', t: 0.5, b: 9999, traeger: !!inf.traeger }); return true; }
@@ -43,7 +43,7 @@ s3BlattZeigen = function () { const B = S3.blatt, el = document.getElementById('
     <div class="s3-kats">${G.raeume.map((r) => `<button class="chip ${(S3.umbWahl || []).includes(r.key) ? 'an' : ''}" data-akt="umbWahl" data-k="${esc(r.key)}">${r.nr} · ${esc(r.name)}</button>`).join('')}</div>
     ${(S3.umbWahl || []).length >= 2 ? `<button class="btn voll" data-akt="umbVerbinden">${S3.umbWahl.length} Räume verbinden</button>` : ''}
     <p class="klein grau">Oder einzeln: im 3D eine Wand antippen → „Wand entfernen“.</p>
-    ${offen.length ? `<div class="karte klein"><b>${offen.length} ${offen.length === 1 ? 'Wand' : 'Wände'} geöffnet</b> · grob ${euro(kmin)} – ${euro(kmax)}
+    ${offen.length ? `<div class="karte klein"><b>${offen.length} ${offen.length === 1 ? 'Wand' : 'Wände'} geöffnet</b> · grob ${pcEuro(kmin)} – ${pcEuro(kmax)}
       ${tragend ? `<p style="color:#f2b36b">${tragend} davon vermutlich tragend oder unklar: im 3D mit Unterzug dargestellt. Vor dem Abriss Statiker beauftragen (Kosten Statik ca. 500–1.500 €), ggf. Bauantrag.</p>` : '<p>Nach Wanddicke vermutlich alle nichttragend – trotzdem vorher prüfen lassen (Leitungen in der Wand, Deckenlast).</p>'}
       <p class="grau">Dazu: Boden im Übergang angleichen, Heizkörper/Steckdosen versetzen, Lüftung der offenen Küche (Umluft/Abluft) einplanen.</p>
       <div class="zeile wrap"><button class="btn hell" data-akt="umbAlleZu">Alle Wände wieder schließen</button><button class="btn hell" data-akt="umbStatiker">Statiker fragen</button></div></div>` : ''}`;
@@ -60,7 +60,7 @@ AKT.s3WandWeg = () => { const p = projekt(S3.pid), d = s3Daten(p), G = s3Geo(d),
   if (umbIstOffen(d, w.i)) { umbSchliessen(d, w.i); speichern('Wand wieder geschlossen'); s3Neu('Wand geschlossen'); return; }
   const inf = umbWandInfo(p, d, G, w);
   if (inf.art === 'aussen') return info(inf.txt + ' Tipp: Tür oder großes Fenster einbauen statt Abriss.');
-  frage(inf.txt + ` Grobe Kosten: ${euro(inf.kosten[0])} – ${euro(inf.kosten[1])}. Wand im 3D entfernen?`, () => { umbOeffnen(p, d, G, w); speichern('Wand entfernt'); s3Neu('Wand entfernt'); S3.blatt = { art: 'umbau' }; s3BlattZeigen(); });
+  frage(inf.txt + ` Grobe Kosten: ${pcEuro(inf.kosten[0])} – ${pcEuro(inf.kosten[1])}. Wand im 3D entfernen?`, () => { umbOeffnen(p, d, G, w); speichern('Wand entfernt'); s3Neu('Wand entfernt'); S3.blatt = { art: 'umbau' }; s3BlattZeigen(); });
 };
 
 AKT.umbWahl = (dd) => { const w = S3.umbWahl = S3.umbWahl || [], i = w.indexOf(dd.k); if (i >= 0) w.splice(i, 1); else w.push(dd.k); s3BlattZeigen(); };

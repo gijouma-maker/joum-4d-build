@@ -21,12 +21,12 @@ function absicht(text) {
   if (/wie geht es weiter|was jetzt|nächste[rn]? schritt|was muss ich (jetzt )?machen|weiter machen/.test(t)) { if (!p) return absicht('projekt anlegen'); const w = wasJetzt(p); return { route: '#/projekt/' + p.id, ziel: '.was-jetzt .btn', sag: w.text + ' Tippe auf den blinkenden Knopf.' }; }
   if (/vorlesen|lies vor/.test(t)) return { aktion: () => AKT.vorlesen() };
   // 3D-Rundgang & Planen per Stimme
-  const im3D = /^#\/skizze3d\//.test(location.hash), klick = (sel, sag) => ({ aktion: () => { const k = document.querySelector(sel); if (k) k.click(); }, sag });
+  const im3D = /^#\/skizze3d\//.test(location.hash), klick = (sel, sag) => ({ aktion: () => { const k = document.querySelector(sel); if (!k) return; if (typeof k.click === 'function') k.click(); else k.dispatchEvent(new MouseEvent('click', { bubbles: true })); }, sag }); // auch SVG-Elemente
   if (/grundriss|plan hochladen|pdf|screenshot hochladen|skizze hochladen/.test(t)) return { route: '#/grundriss', ziel: 'label.datei-knopf', sag: 'Tippe auf den blinkenden Knopf und wähle deinen Grundriss – PDF, Foto oder Screenshot.' };
   if (/neues projekt|neu anfangen|neuer raum/.test(t)) return { route: '#/neu', sag: 'Was möchtest du planen?' };
   if (im3D) {
     if (/nächste[rn]? raum|weiter/.test(t)) return klick('[data-akt="nuWeiter"]', 'Nächster Raum.');
-    const chip = [...document.querySelectorAll('[data-akt="s3RaumChip"]')].find((c) => t.includes(c.textContent.trim().toLowerCase().split(' ')[0])); if (chip) return { aktion: () => chip.click(), sag: chip.textContent.trim() + '.' };
+    const chip = [...document.querySelectorAll('button[data-akt="s3RaumChip"]')].find((c) => { const w = c.textContent.trim().toLowerCase().split(' ')[0]; return w.length >= 3 && t.includes(w); }); if (chip) return { aktion: () => chip.click(), sag: chip.textContent.trim() + '.' }; // nur echte Knöpfe mit Namen (Mini-Grundriss-Flächen haben keinen Text)
     if (/abend|nacht|dunkel/.test(t) || /\btag\b|hell/.test(t)) return klick('[data-akt="s3Abend"]', 'Licht gewechselt.');
     if (/tour|rundflug|zeig mir alles/.test(t)) return klick('[data-akt="s3Tour"]', 'Ich zeige dir die Wohnung.');
     if (/video|aufnehm/.test(t)) return klick('[data-akt="s3Aufnahme"]', 'Video läuft.');

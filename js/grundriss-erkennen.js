@@ -24,6 +24,7 @@ async function grDateiLesen(datei) {
   } else {
     const bmp = await createImageBitmap(datei), sk = Math.min(1, 2600 / Math.max(bmp.width, bmp.height));
     c.width = Math.round(bmp.width * sk); c.height = Math.round(bmp.height * sk); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0, c.width, c.height);
+    const w = grSchraeglage(c); if (Math.abs(w) >= 0.4) { const r = document.createElement('canvas'); r.width = c.width; r.height = c.height; const rx = r.getContext('2d', { willReadFrequently: true }); rx.fillStyle = '#fff'; rx.fillRect(0, 0, r.width, r.height); rx.translate(r.width / 2, r.height / 2); rx.rotate(-w * Math.PI / 180); rx.drawImage(c, -c.width / 2, -c.height / 2); return { canvas: r, texte, pdf: false, gedreht: w }; }
   }
   return { canvas: c, texte, pdf: istPdf };
 }
@@ -116,7 +117,9 @@ async function grTexteErkennen(quelle, fort) {
   const T = await grOcrLaden(); const basis = new URL('js/vendor/ocr/', location.href).href;
   const w = await T.createWorker('deu', 1, { workerPath: basis + 'worker.min.js', corePath: basis, langPath: basis, gzip: true, workerBlobURL: false, logger: (m) => { if (fort && m.progress != null) fort(m.status, m.progress); } });
   try { try { await w.setParameters({ tessedit_pageseg_mode: '11' }); } catch (e) {} // verstreuter Text (Pläne), nicht Fließtext
-    const r = await w.recognize(canvas, {}, { blocks: true }); const worte = []; (r.data.blocks || []).forEach((b) => (b.paragraphs || []).forEach((p) => (p.lines || []).forEach((l) => { const t = (l.text || '').trim(); if (t && l.confidence > 45) worte.push({ s: t, x: (l.bbox.x0 + l.bbox.x1) / 2 / f, y: (l.bbox.y0 + l.bbox.y1) / 2 / f, h: (l.bbox.y1 - l.bbox.y0) / f, zeile: true });
+    // Nie hängen bleiben: nach 30 s oder per „Überspringen“ ohne Texte weiter
+    const stopp = new Promise((ok) => { GR.ueberspringen = () => ok(null); setTimeout(() => ok(null), 30000); });
+    const r = await Promise.race([w.recognize(canvas, {}, { blocks: true }), stopp]); GR.ueberspringen = null; if (!r) return []; const worte = []; (r.data.blocks || []).forEach((b) => (b.paragraphs || []).forEach((p) => (p.lines || []).forEach((l) => { const t = (l.text || '').trim(); if (t && l.confidence > 45) worte.push({ s: t, x: (l.bbox.x0 + l.bbox.x1) / 2 / f, y: (l.bbox.y0 + l.bbox.y1) / 2 / f, h: (l.bbox.y1 - l.bbox.y0) / f, zeile: true });
       (l.words || []).forEach((w) => { const wt = (w.text || '').trim(); if (wt && w.confidence > 55 && /[\p{L}\d]{2}/u.test(wt)) worte.push({ s: wt, x: (w.bbox.x0 + w.bbox.x1) / 2 / f, y: (w.bbox.y0 + w.bbox.y1) / 2 / f, h: (w.bbox.y1 - w.bbox.y0) / f, box: [w.bbox.x0 / f, w.bbox.y0 / f, w.bbox.x1 / f, w.bbox.y1 / f], wort: true }); }); })));
     return worte; } finally { try { await w.terminate(); } catch (e) {} }
 }
@@ -154,6 +157,9 @@ async function grErkennen(datei, fort) {
   // Mehrere Versuche: volle Wände, Umriss-Wände (schließen), dünne Linien – der Versuch mit den meisten Räumen gewinnt
   fort('Wände werden gesucht …', 0.7); await new Promise((ok) => setTimeout(ok, 20));
   const wa = grWandVersuche(ohneText, [0, 2, 4, 7, 11, 15], grTexteAuswerten(tx).flaechen, true) || { linien: [], oeff: [], dicke: 0 };
+  // Handskizzen: Striche treffen sich an den Ecken nicht genau → Lücken großzügig schließen, wenn sonst kaum Räume entstehen
+  { const gr = Math.max(canvas.width, canvas.height), zaehl = (L) => skSchleifen(L).filter((p) => grEchterRaum(p, gr)).length, vorher = zaehl(wa.linien);
+    if (wa.linien.length >= 3 && vorher <= 1) { let best = null, bn = vorher; for (const f of [0.025, 0.045, 0.07, 0.1]) { const L2 = grVerbinden(wa.linien, gr * f), n2 = zaehl(L2); if (n2 > bn) { bn = n2; best = L2; } } if (best) { wa.linien = best; wa.dicken = best.map(() => wa.dicke); wa.handskizze = true; } } }
   fort('Räume werden erkannt …', 0.9);
   const { flaechen, namen } = grTexteAuswerten(tx), raeume = skSchleifen(wa.linien).filter((p) => grEchterRaum(p, Math.max(canvas.width, canvas.height)));
   // Maßstab aus Flächenangaben
@@ -173,6 +179,26 @@ function grWandVersuche(cv, radien, marken, nurGelbWeg) { let wa = null, best = 
 // echter Raum? (nicht das schmale Innere einer Umriss-Wand): Fläche/Umfang ≈ halbe kleinere Seite
 function grEchterRaum(p, groesse) { let u = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; u += Math.hypot(b[0] - a[0], b[1] - a[1]); } return u > 0 && 2 * skFlaeche(p) / u >= groesse * 0.02; }
 function skWandSchluessel(l) { const a = [Math.round(l[0] / 4), Math.round(l[1] / 4)], b = [Math.round(l[2] / 4), Math.round(l[3] / 4)]; return (a[0] < b[0] || (a[0] === b[0] && a[1] <= b[1]) ? a.concat(b) : b.concat(a)).join(','); }
+// Achsparallele Striche verbinden: gleiche Achse zusammenführen, Enden an Querstriche anschließen (für Handskizzen)
+function grVerbinden(linien, tol) {
+  let seg = linien.map((l) => { const h = Math.abs(l[2] - l[0]) >= Math.abs(l[3] - l[1]); return h ? { o: 'h', c: (l[1] + l[3]) / 2, s: Math.min(l[0], l[2]), e: Math.max(l[0], l[2]) } : { o: 'v', c: (l[0] + l[2]) / 2, s: Math.min(l[1], l[3]), e: Math.max(l[1], l[3]) }; });
+  ['h', 'v'].forEach((o) => { const L = seg.filter((q) => q.o === o).sort((a, b) => a.c - b.c || a.s - b.s), raus = new Set();
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (raus.has(a) || raus.has(b)) continue; if (Math.abs(a.c - b.c) < tol * 0.5 && b.s - a.e < tol && a.s - b.e < tol) { const la = a.e - a.s, lb = b.e - b.s; a.c = (a.c * la + b.c * lb) / (la + lb); a.s = Math.min(a.s, b.s); a.e = Math.max(a.e, b.e); raus.add(b); } }
+    seg = seg.filter((q) => !raus.has(q)); });
+  seg.forEach((q) => { seg.filter((r) => r.o !== q.o).forEach((r) => { if (q.c < r.s - tol || q.c > r.e + tol) return; ['s', 'e'].forEach((k) => { if (Math.abs(q[k] - r.c) < tol) { q[k] = r.c; r.s = Math.min(r.s, q.c); r.e = Math.max(r.e, q.c); } }); }); });
+  return seg.filter((q) => q.e - q.s > tol * 0.5).map((q) => (q.o === 'h' ? [q.s, q.c, q.e, q.c] : [q.c, q.s, q.c, q.e]));
+}
+// Schräg fotografiert? Winkel (−6…6°) suchen, bei dem dunkle Pixel in möglichst wenigen Zeilen/Spalten liegen
+function grSchraeglage(c) {
+  const S = 360, f = S / Math.max(c.width, c.height), w = Math.round(c.width * f), h = Math.round(c.height * f), t = document.createElement('canvas'); t.width = w; t.height = h; const tx = t.getContext('2d', { willReadFrequently: true }); tx.drawImage(c, 0, 0, w, h);
+  const d = tx.getImageData(0, 0, w, h).data, pk = []; let sum = 0; for (let i = 0; i < w * h; i++) sum += d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11; const mitte = sum / (w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11 < mitte - 45) pk.push([x - w / 2, y - h / 2]); }
+  if (pk.length < 50) return 0; let best = 0, bw = -1;
+  for (let a = -6; a <= 6.001; a += 0.25) { const r = a * Math.PI / 180, co = Math.cos(r), si = Math.sin(r), zl = new Float32Array(h * 2 + 4), sp = new Float32Array(w * 2 + 4);
+    pk.forEach(([x, y]) => { const ry = Math.round(-x * si + y * co + h), rx = Math.round(x * co + y * si + w); if (ry >= 0 && ry < zl.length) zl[ry]++; if (rx >= 0 && rx < sp.length) sp[rx]++; });
+    let q = 0; for (const v of zl) q += v * v; for (const v of sp) q += v * v; if (q > bw) { bw = q; best = a; } }
+  return best;
+}
 function grInnen(poly, x, y) { let r = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) r = !r; } return r; }
 
 /* ---------- Übernahme in Projekt (Skizzen-Koordinaten 900 × 900) ---------- */
@@ -188,6 +214,8 @@ function grUebernehmen(p, mitLinien) {
   const dickeVon = linien.map((l, i) => (GR.dicken || [])[i] || 0), geteilt = [], geteiltD = [];
   linien.forEach((l, i) => { const dx = l[2] - l[0], dy = l[3] - l[1], L = Math.hypot(dx, dy); if (!L) return; const ts = [];
     linien.forEach((q, j) => { if (j === i) return; [[q[0], q[1]], [q[2], q[3]]].forEach(([px, py]) => { const t = ((px - l[0]) * dx + (py - l[1]) * dy) / (L * L), ab = Math.abs((px - l[0]) * dy - (py - l[1]) * dx) / L; if (ab < 3 && t * L > 6 && (1 - t) * L > 6) ts.push(t); }); });
+    // auch dort teilen, wo eine andere Wand diese Wand kreuzt
+    linien.forEach((q, j) => { if (j === i) return; const ex = q[2] - q[0], ey = q[3] - q[1], den = dx * ey - dy * ex; if (Math.abs(den) < 1e-9) return; const t = ((q[0] - l[0]) * ey - (q[1] - l[1]) * ex) / den, u = ((q[0] - l[0]) * dy - (q[1] - l[1]) * dx) / den, Lq = Math.hypot(ex, ey) || 1; if (u >= -3 / Lq && u <= 1 + 3 / Lq && t * L > 6 && (1 - t) * L > 6) ts.push(t); });
     const alle = [0, ...[...new Set(ts.map((t) => Math.round(t * 1000) / 1000))].sort((a, b) => a - b), 1];
     for (let k = 0; k < alle.length - 1; k++) { const t0 = alle[k], t1 = alle[k + 1]; if ((t1 - t0) * L < 4) continue; geteilt.push([Math.round((l[0] + dx * t0) * 10) / 10, Math.round((l[1] + dy * t0) * 10) / 10, Math.round((l[0] + dx * t1) * 10) / 10, Math.round((l[1] + dy * t1) * 10) / 10, l[4] ? Math.round(l[4] * (t1 - t0)) : 0]); geteiltD.push(dickeVon[i]); } });
   linien.length = 0; geteilt.forEach((l) => linien.push(l)); GR.dicken = geteiltD;
@@ -206,7 +234,7 @@ route('grundriss', () => {
   return kopf('Grundriss hochladen', 'PDF, Foto, Screenshot oder Scan', '#/neu') + `<div class="inhalt gr">
     ${!vorschau ? `<div class="gr-ablage">${sym('dokument', 'gr-gross-sym')}<b>Grundriss auswählen</b><span>PDF vom Architekten, Foto vom Plan, Screenshot oder Scan – die App erkennt Wände, Räume, Türen und Fenster.</span>
       ${dateiKnopf('Datei oder Foto wählen', 'grDatei', {}, { accept: 'image/*,application/pdf,.pdf', klasse: 'gr-knopf' })}
-      <div id="gr-fort" class="gr-fort" hidden><i></i><span></span></div></div>
+      <div id="gr-fort" class="gr-fort" hidden><i></i><span></span><button class="chip" data-akt="grSkip">Überspringen – ohne Raumnamen weiter</button></div></div>
       <div class="karte klein"><b>So klappt es am besten</b><p>• Architekten-PDF: am genauesten, Raumnamen und m² werden direkt gelesen.</p><p>• Foto: Plan flach hinlegen, von oben, gerade, ohne Schatten.</p><p>• Handskizze: dicke Striche für Wände. Wenn die Erkennung nicht passt, kannst du in der Skizze nachzeichnen – der Plan liegt darunter.</p></div>
       ${typeof KONFIG !== 'undefined' && KONFIG.kiServer ? '' : '<p class="klein grau">Die Erkennung läuft komplett auf deinem Handy – kostenlos, ohne Upload.</p>'}`
     : grVorschauHtml()}
@@ -218,9 +246,10 @@ function grVorschauHtml() {
     <div class="karte"><b>${n ? n + (n === 1 ? ' Raum' : ' Räume') + ' erkannt' : 'Keine geschlossenen Räume erkannt'}</b> <span class="klein grau">· ${GR.linien.length} Wände · ${GR.oeff.length} Türen/Fenster${GR.pdf ? ' · aus PDF' : ''}</span>
       ${GR.raumNamen && GR.raumNamen.some(Boolean) ? `<p class="klein">${GR.raumNamen.filter(Boolean).map(esc).join(', ')}</p>` : ''}
       ${ohneMass ? `<p class="klein">Maßstab fehlt: Wie lang ist die <b style="color:#f28c28">orange markierte Wand</b>?</p><div class="zeile"><label class="feld" style="flex:1">Länge in Metern<input inputmode="decimal" placeholder="z. B. 4,20" value="${esc(GR.massM)}" data-ein="grMass" data-sofort="1"></label></div>` : `<p class="klein grau">Maßstab aus ${esc(GR.massQuelle)}.</p>`}
-      ${n ? '' : '<p class="klein">Tipp: „Im Plan korrigieren“ – fehlende Wände ziehen, dann schließen sich die Räume.</p>'}
+      ${n ? '' : '<p class="klein">Tipp: „Trotzdem weiter“ – oder „Im Plan korrigieren“ und fehlende Wände ziehen.</p>'}
     </div>
-    <div class="gr-knoepfe"><button class="btn voll" data-akt="grFertig" data-w="3d" ${n ? '' : 'disabled'}>Passt – weiter ins 3D</button>
+    <div class="gr-knoepfe"><button class="btn voll" data-akt="grFertig" data-w="3d">${n ? 'Erkannt – weiter' : 'Trotzdem weiter'}</button>
+      <p class="klein grau" style="margin:0">${n ? 'Im 3D kannst du alles per Sprache oder Antippen ändern.' : 'Die App ergänzt die Außenwände, den Rest sagst oder zeichnest du im nächsten Schritt.'}${ohneMass ? ' Maßstab wird geschätzt, wenn du keine Länge eingibst.' : ''}</p>
       <button class="btn hell voll" data-akt="grFertig" data-w="korr">Im Plan korrigieren</button>
       <button class="btn hell voll" data-akt="grFertig" data-w="nach">Selbst nachzeichnen (Plan liegt darunter)</button>
       ${typeof KONFIG !== 'undefined' && KONFIG.kiServer ? '<button class="btn hell voll" data-akt="grServer">Mit KI-Server erkennen</button>' : ''}
@@ -247,12 +276,28 @@ EIN.grDatei = async (v, dd, el) => {
 EIN.grMass = (v) => { GR.massM = v; const m = parseZahl(v); if (m > 0.3 && GR.linien.length) { const l = GR.linien[grLaengste()]; GR.cmPx = m * 100 / Math.hypot(l[2] - l[0], l[3] - l[1]); GR.massQuelle = 'deiner Wandlänge (' + zahl(m) + ' m)'; } };
 AKT.grNeu = () => { GR.bild = null; GR.linien = []; render(); };
 AKT.grFertig = (dd) => {
-  if (dd.w === '3d' && !GR.cmPx) { toast('Bitte zuerst die Länge der orangen Wand eingeben'); const i = document.querySelector('[data-ein="grMass"]'); if (i) i.focus(); return; }
+  if (dd.w === '3d') grLueckenFuellen();
   const p = projektAnlegen('wohnzimmer', null, { name: 'Mein Grundriss' }); grUebernehmen(p, dd.w !== 'nach'); speichern('Grundriss übernommen');
-  if (dd.w === '3d') { S3.modus = 'laufen'; S3.ideen = false; try { if (typeof nuAllesEinrichten === 'function') nuAllesEinrichten(p); } catch (e) {} speichern(); geh('#/skizze3d/' + p.id); }
+  if (dd.w === '3d') { S3.modus = 'laufen'; S3.ideen = false; S3.chatStart = { raeume: GR.raeume.length, geschaetzt: !!GR.geschaetzt, ergaenzt: !!GR.ergaenzt }; try { if (typeof nuAllesEinrichten === 'function') nuAllesEinrichten(p); } catch (e) {} speichern(); geh('#/skizze3d/' + p.id); const info0 = S3.chatStart; S3.chat = []; setTimeout(() => { if (!/^#\/skizze3d\//.test(location.hash) || typeof pcBegruessung !== 'function') return; pcBegruessung(info0); S3.blatt = { art: 'chat' }; s3BlattZeigen(); }, 2500); }
   else { toast(dd.w === 'nach' ? 'Plan liegt unter der Skizze – Wände nachziehen' : 'Prüfen: falsche Wand mit „Wand löschen“ antippen, fehlende ziehen'); geh('#/skizze/' + p.id); }
   GR.bild = null; GR.linien = [];
 };
+/* Weiter ohne perfekte Erkennung: fehlende Außenwände ergänzen, Maßstab schätzen – nie festhängen */
+function grLueckenFuellen() {
+  GR.geschaetzt = false; GR.ergaenzt = false;
+  if (!GR.linien.length) { const w = GR.w || 1000, h = GR.h || 700, m = Math.min(w, h) * 0.08; GR.linien = [[m, m, w - m, m], [w - m, m, w - m, h - m], [w - m, h - m, m, h - m], [m, h - m, m, m]]; GR.dicken = [0, 0, 0, 0]; GR.oeff = []; GR.ergaenzt = true; }
+  if ((GR.raeume || []).length) { /* Erkennung hat Räume – nichts verändern (Namen bleiben zugeordnet) */ }
+  else { let raeume = skSchleifen(GR.linien);
+  if (!raeume.length) { // Umriss aus den äußersten Wänden ergänzen
+    let x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9; GR.linien.forEach((l) => { x1 = Math.min(x1, l[0], l[2]); x2 = Math.max(x2, l[0], l[2]); y1 = Math.min(y1, l[1], l[3]); y2 = Math.max(y2, l[1], l[3]); });
+    [[x1, y1, x2, y1], [x2, y1, x2, y2], [x2, y2, x1, y2], [x1, y2, x1, y1]].forEach((l) => { GR.linien.push(l); (GR.dicken = GR.dicken || []).push(0); }); GR.ergaenzt = true; raeume = skSchleifen(GR.linien); }
+  GR.raeume = raeume.filter((p) => skFlaeche(p) > 0); GR.raumNamen = GR.raeume.map(() => null); }
+  if (!GR.cmPx) { // Schätzung: durchschnittlicher Raum ca. 14 m², ganzer Umriss höchstens ~14 m breit
+    const fl = GR.raeume.map((p) => skFlaeche(p)).sort((a, b) => a - b), med = fl.length ? fl[Math.floor(fl.length / 2)] : 0;
+    let x1 = 1e9, x2 = -1e9; GR.linien.forEach((l) => { x1 = Math.min(x1, l[0], l[2]); x2 = Math.max(x2, l[0], l[2]); });
+    GR.cmPx = med ? Math.sqrt(14 * 10000 / med) : 1000 / Math.max(1, x2 - x1); if ((x2 - x1) * GR.cmPx > 1400) GR.cmPx = 1400 / (x2 - x1);
+    GR.geschaetzt = true; GR.massQuelle = 'Schätzung'; }
+}
 /* Vorbereitet für später: eigener Server (Open-Source-Modell, keine Kosten pro Aufruf) */
 AKT.grServer = async () => { if (!KONFIG.kiServer || !GR.bild) return; try { const blob = await new Promise((r) => GR.bild.toBlob(r, 'image/jpeg', 0.85)); const res = await fetch(KONFIG.kiServer.replace(/\/$/, '') + '/grundriss', { method: 'POST', body: blob, headers: { 'Content-Type': 'image/jpeg' } }); const j = await res.json(); if (j && Array.isArray(j.linien)) { GR.linien = j.linien; GR.oeff = j.oeff || []; GR.raeume = skSchleifen(GR.linien); GR.raumNamen = GR.raeume.map(() => null); if (j.cmPx) { GR.cmPx = j.cmPx; GR.massQuelle = 'dem KI-Server'; } render(); } } catch (e) { info('Der KI-Server ist gerade nicht erreichbar – die Erkennung im Handy bleibt.'); } };
 
@@ -288,3 +333,5 @@ async function grTreppeLesen(datei, fort) {
   fort('Werte werden ausgewertet …', 0.95);
   return grTreppeAuswerten(tx);
 }
+
+AKT.grSkip = () => { if (GR.ueberspringen) GR.ueberspringen(); else toast('Gleich fertig …'); };
