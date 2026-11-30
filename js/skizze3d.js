@@ -161,6 +161,7 @@ const S3OEFF = {
   tuer: { n: 'Tür', b: 90, oben: 2.1, unten: 0, geh: true },
   schiebe: { n: 'Schiebetür', b: 90, oben: 2.1, unten: 0, geh: true },
   durchgang: { n: 'Durchgang', b: 100, oben: 2.2, unten: 0, geh: true },
+  abriss: { n: 'Wand abgerissen (offen)', b: 9999, oben: 9, unten: 0, geh: true, abriss: true, versteckt: true },
   glastuer: { n: 'Terrassentür (Glas)', b: 140, oben: 2.2, unten: 0, geh: true, glas: true },
   fenster: { n: 'Fenster', b: 120, oben: 2.2, unten: 0.9, glas: true },
   bodentief: { n: 'Bodentiefes Fenster', b: 160, oben: 2.3, unten: 0.05, glas: true }
@@ -211,10 +212,10 @@ const S3NAMEN = ['Wohnzimmer', 'Wohnen & Essen', 'Küche', 'Esszimmer', 'Schlafz
 const S3NASS = /Bad|WC|Küche|Dusche|Hauswirtschaft|Wasch/;
 function s3NamenRaten(raeume, d) {
   const N = d.raumNamen = d.raumNamen || {}, sort = raeume.slice().sort((a, b) => b.flaeche - a.flaeche); let schlaf = 0;
-  sort.forEach((r, j) => { if (N[r.key]) { r.name = N[r.key]; return; } if (raeume.length === 1) { r.name = 'Raum'; return; }
+  sort.forEach((r, j) => { if (N[r.key]) { r.name = N[r.key]; return; } if (raeume.length === 1) { r.name = 'Raum'; return; } if (d.namenAus) { r.name = ''; return; } // hochgeladener Plan: nicht raten, lieber „Raum n“ – geratene Namen führen zu falschen Umbau-Vorschlägen
     let x1 = 1e9, x2 = -1e9, z1 = 1e9, z2 = -1e9; r.poly.forEach(([x, z]) => { x1 = Math.min(x1, x); x2 = Math.max(x2, x); z1 = Math.min(z1, z); z2 = Math.max(z2, z); }); const kurz = Math.min(x2 - x1, z2 - z1), lang = Math.max(x2 - x1, z2 - z1), a = r.flaeche;
     r.name = a < 2.5 ? 'Abstellraum' : (lang / kurz > 2.2 && kurz < 1.8) ? 'Flur' : a < 7 ? 'Bad' : j === 0 ? 'Wohnen & Essen' : (schlaf++ === 0 ? 'Schlafzimmer' : 'Zimmer ' + (schlaf)); });
-  raeume.forEach((r, j) => { r.nr = j + 1; r.nass = S3NASS.test(r.name); });
+  raeume.forEach((r, j) => { r.nr = j + 1; if (!r.name) r.name = 'Raum ' + r.nr; r.nass = S3NASS.test(r.name); });
 }
 /* ---------- Texturen ---------- */
 const S3K = {};
@@ -285,6 +286,7 @@ route('skizze3d', (id) => {
         <button class="s3-pill2" data-akt="s3Foto">Foto</button>
         <button class="s3-pill2 ${S3.abend ? 'an' : ''}" data-akt="s3Abend">${S3.abend ? 'Abend' : 'Tag'}</button>
         <button class="s3-pill2" data-akt="s3Plaene">Pläne</button>
+        <button class="s3-pill2" data-akt="s3Umbau">Umbau: offen wohnen</button>
         <button class="s3-pill2" data-akt="s3Heizlast">Heizlast</button>
         <button class="s3-pill2" data-akt="s3Kosten">Kosten</button>
         <button class="s3-pill2" data-akt="s3Raum" data-id="${id}">Raum & Maße</button>
@@ -399,7 +401,7 @@ function s3WeltBauen(v, praes) {
     const sa = s3Seite(d, w.i, 'a'), sb = s3Seite(d, w.i, 'b'), A = s3Mat(sa, w.L, H, 'w'), Bm = s3Mat(sb, w.L, H, 'w');
     const ganzA = (S3M[sa.m] || {}).ganz, ganzB = (S3M[sb.m] || {}).ganz;
     const ud = (s) => ({ art: 'wand', i: w.i });
-    const oe = (d.oeff[w.i] || []).map((o) => { const O = S3OEFF[o.typ] || S3OEFF.tuer, b = Math.min(o.b / 100, w.L - 0.1), c = Math.max(b / 2 + 0.05, Math.min(w.L - b / 2 - 0.05, o.t * w.L)); return Object.assign({}, o, { O, s0: c - b / 2, s1: c + b / 2, oben: Math.min(O.oben, H - 0.06), unten: O.unten }); }).sort((a, b) => a.s0 - b.s0);
+    const oe = (d.oeff[w.i] || []).map((o) => { const O = S3OEFF[o.typ] || S3OEFF.tuer; if (O.abriss) return Object.assign({}, o, { O, s0: -t / 2 + 0.001, s1: w.L + t / 2 - 0.001, oben: o.traeger ? H - 0.28 : H, unten: 0 }); const b = Math.min(o.b / 100, w.L - 0.1), c = Math.max(b / 2 + 0.05, Math.min(w.L - b / 2 - 0.05, o.t * w.L)); return Object.assign({}, o, { O, s0: c - b / 2, s1: c + b / 2, oben: Math.min(O.oben, H - 0.06), unten: O.unten }); }).sort((a, b) => a.s0 - b.s0);
     const rot = -Math.atan2(w.uz, w.ux);
     const teil = (s0, s1, y0, y1) => { if (s1 - s0 < 0.005 || y1 - y0 < 0.005) return;
       const geo = new T.BoxGeometry(s1 - s0, y1 - y0, t);
@@ -414,7 +416,7 @@ function s3WeltBauen(v, praes) {
       const g = new T.Group(); g.position.set(cx, 0, cz); g.rotation.y = rot; welt.add(g);
       const k = (a, b, c, m, x, y, z, pick) => { const me = new T.Mesh(new T.BoxGeometry(a, b, c), m); me.position.set(x, y, z); me.castShadow = true; me.userData = { art: 'wand', i: w.i, oeff: true }; g.add(me); if (pick) v.pick.push(me); return me; };
       /* Zarge / Rahmen */
-      if (o.typ !== 'durchgang') { k(0.05, hh, t + 0.02, rahmenM, -bw / 2 + 0.025, o.unten + hh / 2, 0); k(0.05, hh, t + 0.02, rahmenM, bw / 2 - 0.025, o.unten + hh / 2, 0); k(bw, 0.05, t + 0.02, rahmenM, 0, o.oben - 0.025, 0); }
+      if (o.typ !== 'durchgang' && !o.O.abriss) { k(0.05, hh, t + 0.02, rahmenM, -bw / 2 + 0.025, o.unten + hh / 2, 0); k(0.05, hh, t + 0.02, rahmenM, bw / 2 - 0.025, o.unten + hh / 2, 0); k(bw, 0.05, t + 0.02, rahmenM, 0, o.oben - 0.025, 0); }
       if (o.O.glas) { k(bw - 0.1, hh - 0.1, 0.02, glas, 0, o.unten + hh / 2, 0, true); k(0.04, hh - 0.1, 0.05, rahmenM, 0, o.unten + hh / 2, 0); if (o.unten > 0.3) k(bw + 0.06, 0.03, t + 0.08, M('#d9d5cf'), 0, o.unten - 0.015, 0); }
       if (o.typ === 'tuer') { const blatt = new T.Group(); blatt.position.set(-bw / 2 + 0.05, 0, (o.auf === 'b' ? -1 : 1) * t / 2); blatt.rotation.y = (o.auf === 'b' ? 1 : -1) * 1.1; g.add(blatt); const tb = new T.Mesh(new T.BoxGeometry(bw - 0.1, hh - 0.04, 0.04), M('#f0ece4', { roughness: 0.5 })); tb.position.set((bw - 0.1) / 2, (hh - 0.04) / 2, 0); tb.castShadow = true; tb.userData = { art: 'wand', i: w.i, oeff: true }; blatt.add(tb); v.pick.push(tb); const gr2 = new T.Mesh(new T.BoxGeometry(0.12, 0.02, 0.06), M('#999', { metalness: 0.8, roughness: 0.3 })); gr2.position.set(bw - 0.2, 1.05, 0); blatt.add(gr2); }
       if (o.typ === 'schiebe') k(bw - 0.06, hh - 0.04, 0.03, M('#e9e4da', { roughness: 0.5 }), -bw * 0.62, o.unten + hh / 2, t / 2 + 0.03, true);
@@ -425,7 +427,7 @@ function s3WeltBauen(v, praes) {
     /* Sockelleiste innen (nicht bei Fliesen/Kassetten) */
     ['a', 'b'].forEach((s) => { const sp = s === 'a' ? sa : sb, Mm = S3M[sp.m] || {}; if (Mm.ganz || Mm.kat === 'Stein & Fliese' || (w.aussen && s !== w.innen)) return; const sg = s === 'a' ? 1 : -1; let a0 = 0; const stk = (s0, s1) => { if (s1 - s0 < 0.05) return; const mid = (s0 + s1) / 2, me = new T.Mesh(new T.BoxGeometry(s1 - s0, 0.07, 0.012), rahmenM); me.position.set(w.ax + w.ux * mid + w.nx * sg * (t / 2 + 0.006), 0.035, w.az + w.uz * mid + w.nz * sg * (t / 2 + 0.006)); me.rotation.y = rot; welt.add(me); }; oe.filter((o) => o.unten < 0.3).forEach((o) => { stk(a0, o.s0); a0 = o.s1; }); stk(a0, w.L); });
     /* Licht: LED-Rand */
-    if (d.decke.lampe === 'led') ['a', 'b'].forEach((s) => { if (w.aussen && s !== w.innen) return; const sg = s === 'a' ? 1 : -1, me = new T.Mesh(new T.BoxGeometry(w.L, 0.03, 0.02), s3Glueh(T, S3.abend ? '#ffd9a0' : '#fff3df')); me.position.set((w.ax + w.bx) / 2 + w.nx * sg * 0.12, H - 0.06, (w.az + w.bz) / 2 + w.nz * sg * 0.12); me.rotation.y = rot; welt.add(me); });
+    if (d.decke.lampe === 'led' && !(d.oeff[w.i] || []).some((o) => o.typ === 'abriss')) ['a', 'b'].forEach((s) => { if (w.aussen && s !== w.innen) return; const sg = s === 'a' ? 1 : -1, me = new T.Mesh(new T.BoxGeometry(w.L, 0.03, 0.02), s3Glueh(T, S3.abend ? '#ffd9a0' : '#fff3df')); me.position.set((w.ax + w.bx) / 2 + w.nx * sg * 0.12, H - 0.06, (w.az + w.bz) / 2 + w.nz * sg * 0.12); me.rotation.y = rot; welt.add(me); });
     if (d.decke.m === 'stuck') ['a', 'b'].forEach((s) => { if (w.aussen && s !== w.innen) return; const sg = s === 'a' ? 1 : -1, me = new T.Mesh(new T.BoxGeometry(w.L, 0.09, 0.09), M(d.decke.f, { roughness: 0.8 })); me.position.set((w.ax + w.bx) / 2 + w.nx * sg * (t / 2 + 0.03), H - 0.045, (w.az + w.bz) / 2 + w.nz * sg * (t / 2 + 0.03)); me.rotation.y = rot; me.visible = S3.modus === 'laufen'; welt.add(me); v.decke.push(me); });
   });
   /* Decke: Holzbalken */
@@ -561,9 +563,9 @@ function s3BlattZeigen() {
       ${matInfo(sp)}
       <div class="zeile wrap"><button class="btn hell" data-akt="s3WandAlle">Auf alle Innenwände</button><button class="btn hell" data-akt="s3WandBeide">Beide Seiten gleich</button></div>
       <p class="klein grau s3-lbl">Tür / Fenster einbauen – kommt an die Stelle, die du angetippt hast</p>
-      <div class="s3-kats">${Object.entries(S3OEFF).map(([k, O]) => `<button class="chip" data-akt="s3OeffNeu" data-t="${k}">＋ ${O.n}</button>`).join('')}</div>
+      <div class="s3-kats">${Object.entries(S3OEFF).filter(([k, O]) => !O.versteckt).map(([k, O]) => `<button class="chip" data-akt="s3OeffNeu" data-t="${k}">＋ ${O.n}</button>`).join('')}</div>
       ${oe.map((o, j) => `<div class="s3-oeff"><b>${esc((S3OEFF[o.typ] || {}).n || o.typ)}</b> ${o.b} cm<span class="zeile"><button class="chip" data-akt="s3OeffPos" data-j="${j}" data-r="-1" aria-label="nach links">◀</button><button class="chip" data-akt="s3OeffPos" data-j="${j}" data-r="1" aria-label="nach rechts">▶</button><button class="chip" data-akt="s3OeffB" data-j="${j}" data-r="-10">−</button><button class="chip" data-akt="s3OeffB" data-j="${j}" data-r="10">＋</button>${o.typ === 'tuer' ? `<button class="chip" data-akt="s3OeffAuf" data-j="${j}">Aufschlag</button>` : ''}<button class="chip" data-akt="s3OeffWeg" data-j="${j}">Entfernen</button></span></div>`).join('')}
-      <button class="btn hell voll" data-akt="s3WandWeg" style="margin-top:8px">Wand entfernen (Durchbruch)</button>`;
+      <button class="btn hell voll" data-akt="s3WandWeg" style="margin-top:8px">${umbIstOffen(d, B.i) ? 'Wand wieder schließen' : 'Wand entfernen (offen wohnen)'}</button>`;
   } else if (B.art === 'boden' || B.art === 'decke') {
     const sp = B.art === 'boden' ? s3BodenLesen() : d.decke, wo = B.art === 'boden' ? 'b' : 'd', M = S3M[sp.m] || S3M.farbe, RR = s3Geo(d).raeume, rn = B.raum && RR.find((r) => r.key === B.raum);
     h = `<div class="s3-kopf"><b>${B.art === 'boden' ? 'Boden' + (rn && !S3.bodenAlle ? ' · ' + esc(rn.name) : '') : 'Decke & Licht'}</b><button class="x" data-akt="s3Zu" aria-label="Schließen">×</button></div>${B.art === 'boden' && RR.length > 1 ? `<div class="s3-kats"><button class="chip ${!S3.bodenAlle ? 'an' : ''}" data-akt="s3BodenWo" data-w="raum">Nur ${esc(rn ? rn.name : 'diesen Raum')}</button><button class="chip ${S3.bodenAlle ? 'an' : ''}" data-akt="s3BodenWo" data-w="alle">Alle Räume</button></div>` : ''}${matGrid(wo, sp, 's3FlMat', `data-a="${B.art}"`)}

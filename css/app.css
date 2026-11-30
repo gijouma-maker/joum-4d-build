@@ -654,3 +654,7 @@ body.s3-vollbild .nav,body.s3-vollbild #mikro-knopf,body.s3-vollbild #sprech-kno
 .gr-knopf{margin-top:8px}.gr-fort{width:100%;height:auto;display:flex;flex-direction:column;gap:6px;margin-top:10px}.gr-fort i{display:block;height:6px;border-radius:3px;background:#f28c28;width:0;transition:width .3s}.gr-fort span{font-size:12px;opacity:.8}
 .gr-ergebnis{border-radius:14px;overflow:hidden;background:#fff;margin-bottom:10px}.gr-bild{width:100%;height:auto;display:block}
 .gr-knoepfe{display:flex;flex-direction:column;gap:8px;margin-top:10px}.nu-weg-haupt{border-color:#f28c28 !important}
+/* Umbau: offen wohnen */
+.umb-ideen{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.umb-idee{display:flex;flex-direction:column;gap:4px;text-align:left;padding:10px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit;font:inherit}
+.umb-idee b{font-size:14px}.umb-idee span{font-size:12px;opacity:.75}.umb-idee em{font-style:normal;font-size:12px;color:#f28c28}.umb-idee:disabled{opacity:.4}
