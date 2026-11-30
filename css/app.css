@@ -699,3 +699,9 @@ body.s3-vollbild .nav,body.s3-vollbild #mikro-knopf,body.s3-vollbild #sprech-kno
 /* Neue Eingabeleiste ersetzt die schwebenden Mikrofon-/Vorlese-Knöpfe auf diesen Seiten */
 body:has(.gr-leiste) #mikro-knopf,body:has(.gr-leiste) #sprech-knopf,body:has(.s3-voll .pc-leiste) #mikro-knopf,body:has(.s3-voll .pc-leiste) #sprech-knopf{display:none}
 body.mit-leiste #mikro-knopf,body.mit-leiste #sprech-knopf{display:none}
+/* Werkzeugleiste einklappbar */
+.s3-kompakt{margin-left:8px;padding:5px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;font:600 12px system-ui,sans-serif;vertical-align:middle}
+.s3-voll.kompakt .s3-zeile1,.s3-voll.kompakt .s3-zeile2,.s3-voll.kompakt #s3-hinweis,.s3-voll.kompakt .nu-weiter{display:none}
+.s3-voll.kompakt .s3-unten{padding-top:24px}
+.s3-voll.kompakt .lauf-pad{bottom:calc(150px + env(safe-area-inset-bottom))}
+.s3-titel{position:relative}.s3-kompakt{position:absolute;right:0;top:-4px;margin:0}

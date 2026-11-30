@@ -27,8 +27,12 @@ function echtLaden(datei) {
 window.J4D_ECHT = function (g, e) {
   if (!echtAn() || !window.THREE || !THREE.GLTFLoader || !e || !e.n) return;
   const t = ECHT.find(([re]) => re.test(e.n)); if (!t) return;
+  g.userData.wirdEcht = true; // Platzhalter wird ersetzt → keine Konturen um den Platzhalter
   echtLaden(t[1]).then((szene) => {
-    const T = THREE, m = szene.clone(true), box = new T.Box3().setFromObject(m), gr = box.getSize(new T.Vector3());
+    const T = THREE, m = szene.clone(true);
+    // Manche Beispielmodelle bringen eigene Studiolichter/Kameras mit („Key_Light“) → Räume brannten weiß aus. Entfernen.
+    const weg = []; m.traverse((o) => { if (o.isLight || o.isCamera) weg.push(o); }); weg.forEach((o) => o.parent && o.parent.remove(o));
+    const box = new T.Box3().setFromObject(m), gr = box.getSize(new T.Vector3());
     if (/Sofa|Sessel|Stuhl/.test(t[1]) && gr.z > gr.x * 1.25) m.rotation.y = Math.PI / 2;
     const b2 = new T.Box3().setFromObject(m), s2 = b2.getSize(new T.Vector3()), w = e.w / 100, d = Math.max(0.05, e.d / 100), h = Math.max(0.05, e.h / 100);
     const k = Math.min(w / s2.x, d / s2.z, h / s2.y * 1.25); m.scale.multiplyScalar(k);
