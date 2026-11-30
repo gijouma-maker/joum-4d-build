@@ -122,7 +122,7 @@ AKT.nuBeispiel = (dd) => {
   if (b.glas) { const G2 = s3Geo(d); d.oeff = {}; G2.waende.forEach((w, i) => { d.oeff[w.i] = [i === 0 ? { typ: 'glastuer', t: 0.5, b: 160 } : { typ: 'bodentief', t: 0.5, b: Math.round(w.L * 100 - 40) }]; }); }
   d.stil = b.stil; S.aktivId = p.id;
   S3.pid = p.id; const st = S3STILE.find((s) => s.id === b.s3); if (st) { try { AKT.s3Stil({ s: st.id }); } catch (e) {} }
-  nuAllesEinrichten(p); speichern('Beispiel geöffnet'); S3.modus = 'laufen'; S3.ideen = false; geh('#/skizze3d/' + p.id);
+  nuAllesEinrichten(p); speichern('Beispiel geöffnet'); S3.modus = 'oben'; S3.wohnZuerst = true; S3.ideen = false; geh('#/skizze3d/' + p.id);
 };
 AKT.nuUebernehmen = () => { const p = projekt(S3.pid); if (!p) return; aendern(() => { delete p.beispiel; p.name = p.name.replace(/^Beispiel: /, 'Mein ') ; }, 'Beispiel übernommen'); toast('Gehört jetzt zu deinen Projekten – alles änderbar'); };
 
@@ -132,7 +132,7 @@ function nuProjektKarte(p) {
   let svg = ''; if (G && G.raeume.length) { let x1 = 1e9, x2 = -1e9, z1 = 1e9, z2 = -1e9; G.raeume.forEach((r) => r.poly.forEach(([x, z]) => { x1 = Math.min(x1, x); x2 = Math.max(x2, x); z1 = Math.min(z1, z); z2 = Math.max(z2, z); })); const k = Math.min(140 / (x2 - x1 || 1), 80 / (z2 - z1 || 1)); svg = `<svg viewBox="-4 -4 ${(x2 - x1) * k + 8} ${(z2 - z1) * k + 8}">${G.raeume.map((r) => `<polygon points="${r.poly.map(([x, z]) => ((x - x1) * k).toFixed(1) + ',' + ((z - z1) * k).toFixed(1)).join(' ')}"/>`).join('')}</svg>`; }
   return `<button class="nu-pkarte" data-akt="nuOeffnen" data-id="${p.id}"><span class="nu-pbild">${svg || '<span>' + ((raum(p.raum) || {}).name || 'Raum') + '</span>'}</span><b>${esc(p.name)}</b><span class="klein">${n} ${n === 1 ? 'Raum' : 'Räume'} · ${zahl(Math.round(fl * 10) / 10)} m²</span></button>`;
 }
-AKT.nuOeffnen = (dd) => { S.aktivId = dd.id; speichern(); S3.modus = 'laufen'; S3.ideen = false; geh('#/skizze3d/' + dd.id); };
+AKT.nuOeffnen = (dd) => { S.aktivId = dd.id; speichern(); S3.modus = 'oben'; S3.wohnZuerst = true; S3.ideen = false; geh('#/skizze3d/' + dd.id); };
 route('start', () => {
   const eigene = S.projekte.filter((p) => !p.beispiel);
   return `<div class="nu-start">
@@ -158,7 +158,7 @@ AKT.nuNeu = (dd) => {
   if (dd.w === 'skizze') { const p = projektAnlegen('wohnzimmer', null, { name: 'Mein Grundriss' }); geh('#/skizze/' + p.id); return; }
   if (dd.w === 'foto') { const p = projektAnlegen('wohnzimmer', null, { name: 'Mein Raum' }); geh('#/loslegen/' + p.id); return; }
   const r = raum(dd.r) || RAEUME[0], p = projektAnlegen(r.id, null, { name: r.name }); const d = s3Daten(p), G = s3Geo(d); if (G.raeume[0]) (d.raumNamen = d.raumNamen || {})[G.raeume[0].key] = (NU_TYP_NAMEN.find((x) => x[0] === r.id) || [])[1] || r.name;
-  nuAllesEinrichten(p); speichern(); S3.modus = 'laufen'; S3.ideen = true; geh('#/skizze3d/' + p.id);
+  nuAllesEinrichten(p); speichern(); S3.modus = 'oben'; S3.ideen = true; geh('#/skizze3d/' + p.id);
 };
 /* ---------- Meine Projekte ---------- */
 route('projekte', (_, q) => { const eigene = S.projekte.filter((p) => !p.beispiel), bsp = S.projekte.filter((p) => p.beispiel);
@@ -170,7 +170,7 @@ route('projekte', (_, q) => { const eigene = S.projekte.filter((p) => !p.beispie
   </div>`; });
 /* Nach der Skizze: geführt ins 3D */
 const NU_SK3D_ALT = AKT.sk3D;
-AKT.sk3D = (d) => { S3.modus = 'laufen'; S3.ideen = true; const p = projekt(d.id); if (p && p.sk3d) { p.sk3d.einr = {}; p.sk3d.moebel = []; } NU_SK3D_ALT(d); };
+AKT.sk3D = (d) => { S3.modus = 'oben'; S3.ideen = true; const p = projekt(d.id); if (p && p.sk3d) { p.sk3d.einr = {}; p.sk3d.moebel = []; } NU_SK3D_ALT(d); };
 /* Beispiel-Hinweis im Viewer */
 const NU_LEISTE_ALT2 = s3Leiste;
 s3Leiste = function () { NU_LEISTE_ALT2(); const p = projekt(S3.pid), t = document.getElementById('s3-titel'); if (p && p.beispiel && t && !t.querySelector('.nu-ueber')) t.insertAdjacentHTML('afterbegin', '<button class="nu-ueber" data-akt="nuUebernehmen">Beispiel · Als mein Projekt übernehmen</button>'); };

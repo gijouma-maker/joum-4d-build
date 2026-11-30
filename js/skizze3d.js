@@ -264,7 +264,6 @@ route('skizze3d', (id) => {
   const p = projekt(id); if (!p) return kopf('Kein Projekt', '', '#/projekte');
   const d = s3Daten(p), G = s3Geo(d);
   S3.pid = id; if (!S3.raum || !G.raeume.find((r) => r.key === S3.raum)) S3.raum = (G.raeume.slice().sort((a, b) => b.flaeche - a.flaeche)[0] || {}).key;
-  if (S3.modus === 'oben') S3.modus = 'laufen';
   nachRender(() => { document.body.classList.add('s3-vollbild'); lade3D().then(() => s3Start(p)).catch(() => info('3D konnte nicht geladen werden.')); s3Info(p); s3Leiste(); });
   const zurueck = p.skizzeLinien ? '#/skizze/' + id : '#/loslegen/' + id;
   return `<div class="s3-voll">
@@ -277,7 +276,8 @@ route('skizze3d', (id) => {
       <div class="s3-zeile1" id="s3-raeume"></div>
       <div class="s3-zeile2">
         <button class="s3-pill2 ${S3.modus === 'laufen' ? 'an' : ''}" data-akt="s3Modus" data-m="laufen">Rundgang</button>
-        <button class="s3-pill2 ${S3.modus === 'praes' ? 'an' : ''}" data-akt="s3Modus" data-m="praes">Schnitt</button>
+        <button class="s3-pill2 ${S3.modus === 'oben' ? 'an' : ''}" data-akt="s3Modus" data-m="oben">Raum</button>
+        <button class="s3-pill2 ${S3.modus === 'praes' ? 'an' : ''}" data-akt="s3Modus" data-m="praes">Übersicht</button>
         <button class="s3-pill2" data-akt="s3Tour">▶ Tour</button>
         <button class="s3-pill2" data-akt="s3Aufnahme">● Video</button>
         <button class="s3-pill2" data-akt="s3Gestalten">Gestalten</button>
@@ -322,7 +322,7 @@ function s3Mini() {
   el.innerHTML = `<span>Grundriss</span><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${G.raeume.map((r) => `<polygon data-akt="s3RaumChip" data-k="${r.key}" points="${r.poly.map(([x, z]) => X(x).toFixed(1) + ',' + Z(z).toFixed(1)).join(' ')}" class="${r.key === S3.raum ? 'an' : ''}"/>`).join('')}${pos ? `<g transform="translate(${X(pos.px).toFixed(1)},${Z(pos.pz).toFixed(1)}) rotate(${(-pos.yaw * 180 / Math.PI).toFixed(0)})"><path d="M0,0 L-7,-12 A14,14 0 0 1 7,-12 Z" fill="rgba(242,140,40,.45)"/><circle r="3" fill="#f28c28" stroke="#fff" stroke-width="1"/></g>` : ''}</svg>`;
 }
 AKT.s3RaumChip = (dd) => { const v = S3.v; S3.raum = dd.k; S3.tour = null; s3Leiste(); if (!v) return; const r = v.G.raeume.find((x) => x.key === dd.k); if (!r) return;
-  if (S3.modus === 'laufen' && v.fahre) { const [px, pz, yaw] = s3Startpunkt(v.d, r.poly); v.fahre(px, pz, yaw, 1100); } else AKT.s3Pin({ k: dd.k }); };
+  if (S3.modus === 'laufen' && v.fahre) { const [px, pz, yaw] = s3Startpunkt(v.d, r.poly); v.fahre(px, pz, yaw, 1100); } else if (S3.modus === 'oben' && typeof s3RaumFokus === 'function') s3RaumFokus(dd.k); else AKT.s3Pin({ k: dd.k }); };
 AKT.s3Gestalten = () => { S3.kat = null; S3.blatt = { art: 'gestalten' }; s3BlattZeigen(); };
 AKT.s3Kosten = () => { S3.blatt = { art: 'kosten' }; s3BlattZeigen(); };
 HILFE.s3Stile = 'Fertige Kombinationen wie von Innenarchitekten: ein Tipp gestaltet Boden, Wände, Akzentwand und Decke.';
@@ -427,7 +427,7 @@ function s3WeltBauen(v, praes) {
     teil(pos, w.L + t / 2, 0, H);
     let last = 0; oe.filter((o) => o.O.geh).forEach((o) => { v.mauern.push([w.ax + w.ux * last, w.az + w.uz * last, w.ax + w.ux * o.s0, w.az + w.uz * o.s0]); last = o.s1; }); v.mauern.push([w.ax + w.ux * last, w.az + w.uz * last, w.bx, w.bz]);
     /* Sockelleiste innen (nicht bei Fliesen/Kassetten) */
-    ['a', 'b'].forEach((s) => { const sp = s === 'a' ? sa : sb, Mm = S3M[sp.m] || {}; if (Mm.ganz || Mm.kat === 'Stein & Fliese' || (w.aussen && s !== w.innen)) return; const sg = s === 'a' ? 1 : -1; let a0 = 0; const stk = (s0, s1) => { if (s1 - s0 < 0.05) return; const mid = (s0 + s1) / 2, me = new T.Mesh(new T.BoxGeometry(s1 - s0, 0.07, 0.012), rahmenM); me.position.set(w.ax + w.ux * mid + w.nx * sg * (t / 2 + 0.006), 0.035, w.az + w.uz * mid + w.nz * sg * (t / 2 + 0.006)); me.rotation.y = rot; welt.add(me); }; oe.filter((o) => o.unten < 0.3).forEach((o) => { stk(a0, o.s0); a0 = o.s1; }); stk(a0, w.L); });
+    ['a', 'b'].forEach((s) => { const sp = s === 'a' ? sa : sb, Mm = S3M[sp.m] || {}; if (Mm.ganz || Mm.kat === 'Stein & Fliese' || (w.aussen && s !== w.innen)) return; const sg = s === 'a' ? 1 : -1; let a0 = 0; const stk = (s0, s1) => { if (s1 - s0 < 0.05) return; const mid = (s0 + s1) / 2, me = new T.Mesh(new T.BoxGeometry(s1 - s0, 0.07, 0.012), rahmenM); me.position.set(w.ax + w.ux * mid + w.nx * sg * (t / 2 + 0.006), 0.035, w.az + w.uz * mid + w.nz * sg * (t / 2 + 0.006)); me.rotation.y = rot; me.userData = { art: 'wand', i: w.i, sockel: true }; welt.add(me); }; oe.filter((o) => o.unten < 0.3).forEach((o) => { stk(a0, o.s0); a0 = o.s1; }); stk(a0, w.L); });
     /* Licht: LED-Rand */
     if (d.decke.lampe === 'led' && !(d.oeff[w.i] || []).some((o) => o.typ === 'abriss')) ['a', 'b'].forEach((s) => { if (w.aussen && s !== w.innen) return; const sg = s === 'a' ? 1 : -1, me = new T.Mesh(new T.BoxGeometry(w.L, 0.03, 0.02), s3Glueh(T, S3.abend ? '#ffd9a0' : '#fff3df')); me.position.set((w.ax + w.bx) / 2 + w.nx * sg * 0.12, H - 0.06, (w.az + w.bz) / 2 + w.nz * sg * 0.12); me.rotation.y = rot; welt.add(me); });
     if (d.decke.m === 'stuck') ['a', 'b'].forEach((s) => { if (w.aussen && s !== w.innen) return; const sg = s === 'a' ? 1 : -1, me = new T.Mesh(new T.BoxGeometry(w.L, 0.09, 0.09), M(d.decke.f, { roughness: 0.8 })); me.position.set((w.ax + w.bx) / 2 + w.nx * sg * (t / 2 + 0.03), H - 0.045, (w.az + w.bz) / 2 + w.nz * sg * (t / 2 + 0.03)); me.rotation.y = rot; me.visible = S3.modus === 'laufen'; welt.add(me); v.decke.push(me); });
@@ -744,7 +744,7 @@ function s3Karte() {
     <div class="s3-rk-meta">${esc(p.name)} · ${G.raeume.length} ${G.raeume.length === 1 ? 'Raum' : 'Räume'} · ${s3Einheit(sum)}</div>
     ${S3.liste ? `<div class="s3-rk-alle">${G.raeume.map((x) => `<button data-akt="s3Pin" data-k="${x.key}" class="${x.key === r.key ? 'an' : ''}"><span>${String(x.nr).padStart(2, '0')}</span><b>${esc(x.name)}</b><em>${s3Einheit(x.flaeche)}</em></button>`).join('')}</div>`
     : `<div class="s3-rk-zeile"><span class="s3-rk-nr">${nr}</span><div><button class="s3-rk-name" data-akt="s3Umbenennen">${esc(r.name)} <small>${sym('stift')}</small></button><span class="s3-rk-info">${s3Einheit(r.flaeche)} · ${oe.f} ${oe.f === 1 ? 'Fenster' : 'Fenster'} · ${oe.t} ${oe.t === 1 ? 'Tür' : 'Türen'}${r.nass ? ' · Nassraum' : ''}</span></div></div>`}
-    <div class="s3-rk-knoepfe"><button class="s3-rk-btn hell" data-akt="s3Hinein">Hineinlaufen</button><button class="s3-rk-btn" data-akt="s3RaumGestalten">Gestalten</button></div>`;
+    <div class="s3-rk-knoepfe"><button class="s3-rk-btn hell" data-akt="s3Modus" data-m="oben">Raum ansehen</button><button class="s3-rk-btn hell" data-akt="s3Hinein">Hineinlaufen</button><button class="s3-rk-btn" data-akt="s3RaumGestalten">Gestalten</button></div>`;
 }
 const s3Fliegen = (zielPos, zielBlick, ms, fertig) => { const v = S3.v, T = v.T, a = v.cam.position.clone(), b = new T.Vector3(...zielPos), ta = v.ctl ? v.ctl.target.clone() : new T.Vector3(), tb = new T.Vector3(...zielBlick), t0 = performance.now();
   v.flug = () => { let k = Math.min(1, (performance.now() - t0) / ms); k = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; v.cam.position.lerpVectors(a, b, k); const t = ta.clone().lerp(tb, k); v.cam.lookAt(t); if (v.ctl) v.ctl.target.copy(t); if (k >= 1) { v.flug = null; if (fertig) fertig(); } }; };

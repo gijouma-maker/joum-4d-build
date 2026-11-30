@@ -8,7 +8,7 @@ function s3Konturen(v) {
   // alle zu EINEM Objekt zusammengefasst (schnell). Detaillierte Modelle (Sofa, Pflanze) bekommen keine Kanten.
   const T = v.T, welt = v.welt, U = T.BufferGeometryUtils; if (!welt || !U || !U.mergeGeometries) return;
   welt.updateMatrixWorld(true); const inv = new T.Matrix4().copy(welt.matrixWorld).invert();
-  const teile = [], a = new T.Vector3(), b = new T.Vector3(), mitte = new T.Vector3(), rich = new T.Vector3(), oben = new T.Vector3(0, 1, 0), q = new T.Quaternion(), m4 = new T.Matrix4(), sk = new T.Vector3(1, 1, 1), dick = S3.modus === 'laufen' ? 0.011 : 0.03;
+  const teile = { rest: [] }, a = new T.Vector3(), b = new T.Vector3(), mitte = new T.Vector3(), rich = new T.Vector3(), oben = new T.Vector3(0, 1, 0), q = new T.Quaternion(), m4 = new T.Matrix4(), sk = new T.Vector3(1, 1, 1), dick = S3.modus === 'laufen' ? 0.011 : 0.03;
   const ersetzt = (o) => { for (let p = o; p && p !== welt; p = p.parent) if (p.userData && p.userData.wirdEcht) return true; return false; };
   welt.traverse((o) => { if (!o.isMesh || !o.geometry || o.userData.keineKante || !o.visible || ersetzt(o)) return; const pos = o.geometry.attributes && o.geometry.attributes.position; if (!pos || pos.count > 2500) return;
     const mat = Array.isArray(o.material) ? o.material[0] : o.material; if (mat && mat.transparent && mat.opacity < 0.6) return; // Glas: Rahmen reicht
@@ -16,10 +16,12 @@ function s3Konturen(v) {
     const kanten = new T.EdgesGeometry(o.geometry, 28), kp = kanten.attributes.position, welt2 = new T.Matrix4().multiplyMatrices(inv, o.matrixWorld);
     for (let k = 0; k < kp.count; k += 2) { a.fromBufferAttribute(kp, k).applyMatrix4(welt2); b.fromBufferAttribute(kp, k + 1).applyMatrix4(welt2); const L = a.distanceTo(b); if (L < 0.03) continue;
       mitte.addVectors(a, b).multiplyScalar(0.5); rich.subVectors(b, a).normalize(); q.setFromUnitVectors(oben, rich); m4.compose(mitte, q, sk);
-      const g = new T.BoxGeometry(dick, L + dick, dick); g.applyMatrix4(m4); teile.push(g); }
+      const g = new T.BoxGeometry(dick, L + dick, dick); g.applyMatrix4(m4); const key = art === 'wand' && o.userData.i != null ? String(o.userData.i) : 'rest'; (teile[key] = teile[key] || []).push(g); }
     kanten.dispose(); });
-  if (!teile.length) return; const alle = U.mergeGeometries(teile, false); teile.forEach((g) => g.dispose()); if (!alle) return;
-  const me = new T.Mesh(alle, new T.MeshBasicMaterial({ color: 0x2a2c30 })); me.userData.keineKante = true; me.raycast = () => {}; me.castShadow = false; me.receiveShadow = false; welt.add(me); v.konturen = me;
+  // je Wand eine eigene Kanten-Gruppe (damit die Raumansicht Wände samt Kanten ausblenden kann), Rest zusammen
+  const mat = new T.MeshBasicMaterial({ color: 0x2a2c30 }); v.kantenWand = {};
+  Object.keys(teile).forEach((key) => { const liste = teile[key]; if (!liste.length) return; const alle = U.mergeGeometries(liste, false); liste.forEach((g) => g.dispose()); if (!alle) return;
+    const me = new T.Mesh(alle, mat); me.userData.keineKante = true; me.raycast = () => {}; me.castShadow = false; me.receiveShadow = false; welt.add(me); if (key !== 'rest') v.kantenWand[key] = me; });
 }
 // Kleine Schilder „Tür“ / „Fenster“ / „Durchgang“ im Rundgang – so sieht man sofort, was was ist
 function s3Schilder(v) {
