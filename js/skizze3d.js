@@ -286,13 +286,13 @@ route('skizze3d', (id) => {
         <button class="s3-pill2" data-akt="s3Foto">Foto</button>
         <button class="s3-pill2 ${S3.abend ? 'an' : ''}" data-akt="s3Abend">${S3.abend ? 'Abend' : 'Tag'}</button>
         <button class="s3-pill2" data-akt="s3Plaene">Pläne</button>
-        <button class="s3-pill2 pc-pill" data-akt="s3Chat">Sprechen</button>
         <button class="s3-pill2" data-akt="s3Umbau">Umbau: offen wohnen</button>
         <button class="s3-pill2" data-akt="s3Heizlast">Heizlast</button>
         <button class="s3-pill2" data-akt="s3Kosten">Kosten</button>
         <button class="s3-pill2" data-akt="s3Raum" data-id="${id}">Raum & Maße</button>
         <button class="s3-pill2 ${S3.hq ? 'an' : ''}" data-akt="s3Qualitaet">${S3.hq ? 'Realistisch' : 'Schnell'}</button>
       </div>
+      ${typeof pcLeisteHtml === 'function' ? pcLeisteHtml('Sag oder schreib, was du ändern willst …') : ''}
     </div>
     <div id="s3-info" hidden></div>
     <div id="s3-blatt" class="s3-blatt"></div>

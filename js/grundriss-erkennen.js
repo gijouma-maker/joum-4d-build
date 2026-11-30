@@ -253,7 +253,8 @@ function grVorschauHtml() {
       <button class="btn hell voll" data-akt="grFertig" data-w="korr">Im Plan korrigieren</button>
       <button class="btn hell voll" data-akt="grFertig" data-w="nach">Selbst nachzeichnen (Plan liegt darunter)</button>
       ${typeof KONFIG !== 'undefined' && KONFIG.kiServer ? '<button class="btn hell voll" data-akt="grServer">Mit KI-Server erkennen</button>' : ''}
-      <button class="btn hell voll" data-akt="grNeu">Andere Datei</button></div>`;
+      <button class="btn hell voll" data-akt="grNeu">Andere Datei</button></div>
+    <div class="gr-leiste-platz"></div>${typeof pcLeisteHtml === 'function' ? `<div class="gr-leiste">${pcLeisteHtml('Sag, was mit dem Plan passieren soll …')}<p class="klein grau">z. B. „Küche und Wohnzimmer offen“ · „Raum 2 ist das Bad“ · „Alles einrichten“</p></div>` : ''}`;
 }
 function grLaengste() { return GR.linien.reduce((m, l, i) => (Math.hypot(l[2] - l[0], l[3] - l[1]) > Math.hypot(GR.linien[m][2] - GR.linien[m][0], GR.linien[m][3] - GR.linien[m][1]) ? i : m), 0); }
 function grMalen() {
@@ -266,7 +267,7 @@ function grMalen() {
   GR.oeff.forEach((o) => { x.strokeStyle = '#1f9d55'; x.lineWidth = Math.max(2, GR.dicke * 0.4); x.beginPath(); if (o.o === 'h') { x.moveTo(o.x - o.b / 2, o.y); x.lineTo(o.x + o.b / 2, o.y); } else { x.moveTo(o.x, o.y - o.b / 2); x.lineTo(o.x, o.y + o.b / 2); } x.stroke(); });
 }
 const GR_RENDER_ALT = render;
-render = function () { const r = GR_RENDER_ALT.apply(this, arguments); if (document.getElementById('gr-bild')) grMalen(); return r; };
+render = function () { const r = GR_RENDER_ALT.apply(this, arguments); if (document.getElementById('gr-bild')) grMalen(); document.body.classList.toggle('mit-leiste', !!document.querySelector('.gr-leiste, .s3-voll .pc-leiste')); return r; };
 EIN.grDatei = async (v, dd, el) => {
   const f = el && el.files && el.files[0]; if (!f) return;
   const box = document.getElementById('gr-fort'), zeig = (t, p) => { if (!box) return; box.hidden = false; box.querySelector('span').textContent = t; box.querySelector('i').style.width = Math.round(p * 100) + '%'; };
@@ -278,7 +279,7 @@ AKT.grNeu = () => { GR.bild = null; GR.linien = []; render(); };
 AKT.grFertig = (dd) => {
   if (dd.w === '3d') grLueckenFuellen();
   const p = projektAnlegen('wohnzimmer', null, { name: 'Mein Grundriss' }); grUebernehmen(p, dd.w !== 'nach'); speichern('Grundriss übernommen');
-  if (dd.w === '3d') { S3.modus = 'laufen'; S3.ideen = false; S3.chatStart = { raeume: GR.raeume.length, geschaetzt: !!GR.geschaetzt, ergaenzt: !!GR.ergaenzt }; try { if (typeof nuAllesEinrichten === 'function') nuAllesEinrichten(p); } catch (e) {} speichern(); geh('#/skizze3d/' + p.id); const info0 = S3.chatStart; S3.chat = []; setTimeout(() => { if (!/^#\/skizze3d\//.test(location.hash) || typeof pcBegruessung !== 'function') return; pcBegruessung(info0); S3.blatt = { art: 'chat' }; s3BlattZeigen(); }, 2500); }
+  if (dd.w === '3d') { S3.modus = 'laufen'; S3.ideen = false; S3.chatStart = { raeume: GR.raeume.length, geschaetzt: !!GR.geschaetzt, ergaenzt: !!GR.ergaenzt }; try { if (typeof nuAllesEinrichten === 'function') nuAllesEinrichten(p); } catch (e) {} speichern(); geh('#/skizze3d/' + p.id); const info0 = S3.chatStart; S3.chat = []; setTimeout(() => { if (!/^#\/skizze3d\//.test(location.hash) || typeof pcBegruessung !== 'function') return; pcBegruessung(info0); S3.blatt = { art: 'chat' }; s3BlattZeigen(); const warte = S3.chatWarte || []; S3.chatWarte = []; warte.forEach((w, k) => setTimeout(() => pcSenden(w.text, w.stimme), 600 * (k + 1))); }, 2500); }
   else { toast(dd.w === 'nach' ? 'Plan liegt unter der Skizze – Wände nachziehen' : 'Prüfen: falsche Wand mit „Wand löschen“ antippen, fehlende ziehen'); geh('#/skizze/' + p.id); }
   GR.bild = null; GR.linien = [];
 };

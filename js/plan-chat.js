@@ -46,11 +46,17 @@ function pcVerstehen(roh) {
     const fehlt = PC_RAUM.filter(([re]) => re.test(t)).map(([, typ]) => typ).filter((typ) => !G.raeume.some((r) => PC_RAUM.find(([, x]) => x === typ)[0].test((r.name || '').toLowerCase())));
     if (fehlt.length) return `Ich finde keinen Raum „${PC_NAME[fehlt[0]]}“. Benenne ihn zuerst, z. B. „Raum 2 ist die ${PC_NAME[fehlt[0]]}“.`;
     if (rr.length < 2) return 'Welche Räume sollen offen werden? Zum Beispiel: „Küche und Wohnzimmer offen“ oder „Raum 5 und Raum 6 verbinden“.';
+    // gleicher Name mehrfach (z. B. drei „Flur“): nur den Raum nehmen, der an die anderen genannten Räume grenzt
+    const nachbar = (a, b) => G.waende.some((w) => !w.aussen && ((w.raumA === a.key && w.raumB === b.key) || (w.raumA === b.key && w.raumB === a.key)));
+    const gruppen = {}; rr.forEach((r) => { (gruppen[r.name] = gruppen[r.name] || []).push(r); });
+    const mitte = (r) => { let x = 0, z = 0; r.poly.forEach(([a, b]) => { x += a; z += b; }); return [x / r.poly.length, z / r.poly.length]; };
+    Object.keys(gruppen).forEach((n) => { const g = gruppen[n]; if (g.length < 2 || /\balle\b/.test(t)) return; const andere = rr.filter((r) => r.name !== n); if (!andere.length) return; const wert = (r) => { const [x, z] = mitte(r); return andere.filter((o) => nachbar(r, o)).length * 100 - andere.reduce((sum, o) => { const [ox, oz] = mitte(o); return sum + Math.hypot(ox - x, oz - z); }, 0) / andere.length; }; gruppen[n] = [g.slice().sort((a, b) => wert(b) - wert(a))[0]]; });
+    rr.length = 0; Object.values(gruppen).forEach((g) => g.forEach((r) => rr.push(r)));
     const keys = rr.map((r) => r.key), ws = G.waende.filter((w) => !w.aussen && keys.includes(w.raumA) && keys.includes(w.raumB));
     if (!ws.length) return `${rr.map((r) => r.name).join(' und ')} haben keine gemeinsame Wand. Nimm den Raum dazwischen mit (z. B. den Flur).`;
     const inf = ws.map((w) => umbWandInfo(p, d, G, w)); ws.forEach((w) => umbOeffnen(p, d, G, w)); if (d.bodenR) keys.forEach((k) => { delete d.bodenR[k]; }); neu('Räume verbunden');
     const tr = inf.filter((x) => x.art !== 'leicht').length, kmin = inf.reduce((a, x) => a + x.kosten[0], 0), kmax = inf.reduce((a, x) => a + x.kosten[1], 0);
-    return `${rr.map((r) => r.name).join(', ')} sind jetzt offen (${ws.length} ${ws.length === 1 ? 'Wand' : 'Wände'}, grob ${pcEuro(kmin)}–${pcEuro(kmax)}).${tr ? ` ${tr} davon vermutlich tragend – mit Unterzug dargestellt, bitte Statiker fragen.` : ''}`; }
+    return `${[...new Set(rr.map((r) => r.name))].join(', ')} sind jetzt offen (${ws.length} ${ws.length === 1 ? 'Wand' : 'Wände'}, grob ${pcEuro(kmin)}–${pcEuro(kmax)}).${tr ? ` ${tr} davon vermutlich tragend – mit Unterzug dargestellt, bitte Statiker fragen.` : ''}`; }
   // 5a) Hingehen zuerst: „zeig das Bad“, „geh in die Küche“
   { const ziel0 = pcRaeume(t, G); if (ziel0.length && /(zeig|geh |lauf|bring|wo ist|öffne das|nimm mich)/.test(t)) { const r = ziel0[0]; const chip = [...document.querySelectorAll('[data-akt="s3RaumChip"]')].find((c) => c.dataset.k === r.key); if (chip) chip.dispatchEvent(new MouseEvent('click', { bubbles: true })); return `${r.name}.`; } }
   // 5) Stil
@@ -89,23 +95,49 @@ s3BlattZeigen = function () { const B = S3.blatt, el = document.getElementById('
   el.innerHTML = `<div class="s3-griff"></div><div class="s3-kopf"><b>Sag, was du willst</b><button class="x" data-akt="s3Zu" aria-label="Schließen">×</button></div>
     <div class="pc-verlauf" id="pc-verlauf">${S3.chat.slice(-12).map((c) => `<div class="pc-blase pc-${c.wer}">${c.stimme ? sym('mikrofon') + ' ' : ''}${esc(c.txt)}</div>`).join('')}</div>
     <div class="s3-kats pc-schnell">${PC_SCHNELL.map((q) => `<button class="chip" data-akt="pcSchnell" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
-    <div class="pc-eingabe"><input id="pc-text" placeholder="z. B. Küche und Wohnzimmer offen" enterkeyhint="send"><button class="pc-mikro" id="pc-mikro" aria-label="Gedrückt halten und sprechen">${sym('mikrofon')}</button><button class="btn" data-akt="pcTextSenden">Senden</button></div>
-    <p class="klein grau" style="margin:4px 0 0">Mikrofon gedrückt halten wie bei einer Sprachnachricht · loslassen = senden</p>`;
+    ${pcLeisteHtml('Sag oder schreib, was du ändern willst …', true)}`;
   el.classList.add('an'); const v = document.getElementById('pc-verlauf'); if (v) v.scrollTop = v.scrollHeight;
-  const inp = document.getElementById('pc-text'); if (inp) inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); AKT.pcTextSenden(); } });
-  pcMikroBinden(document.getElementById('pc-mikro'));
 };
 AKT.pcSchnell = (dd) => pcSenden(dd.q);
-AKT.pcTextSenden = () => { const i = document.getElementById('pc-text'); if (i && i.value.trim()) pcSenden(i.value); };
-// Sprachnachricht: gedrückt halten → zuhören, loslassen → senden
-function pcMikroBinden(b) { if (!b) return; const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null, text = '', aus = false;
-  const start = (e) => { e.preventDefault(); if (!SR) { info('Dieser Browser kann keine Sprache erkennen. Bitte die App in Chrome öffnen (joum-4d-build.pages.dev) – oder unten tippen.'); return; }
-    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (er) {} text = ''; aus = false; rec = new SR(); rec.lang = typeof sprBcp === 'function' ? sprBcp() : 'de-DE'; rec.interimResults = true; rec.continuous = true;
-    rec.onresult = (ev) => { let s = ''; for (let i = 0; i < ev.results.length; i++) s += ev.results[i][0].transcript; text = s; const inp = document.getElementById('pc-text'); if (inp) inp.value = s; };
-    rec.onerror = (ev) => { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') info('Das Mikrofon ist gesperrt. In der Adresszeile aufs Schloss → Berechtigungen → Mikrofon erlauben. In der Claude-Vorschau geht es nie – bitte joum-4d-build.pages.dev öffnen.'); };
-    rec.onend = () => { b.classList.remove('an'); if (aus) return; aus = true; if (text.trim()) pcSenden(text, true); };
-    try { rec.start(); b.classList.add('an'); if (navigator.vibrate) navigator.vibrate(20); } catch (er) {} };
-  const stopp = () => { if (rec) try { rec.stop(); } catch (er) {} };
-  b.addEventListener('pointerdown', start); ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => b.addEventListener(t, stopp)); b.addEventListener('contextmenu', (e) => e.preventDefault()); }
 
+/* ---------- Eingabeleiste wie in der Claude-App: immer sichtbar (Vorschau nach dem Hochladen + 3D) ---------- */
+function pcLeisteHtml(platz, imBlatt) {
+  return `<div class="pc-leiste ${imBlatt ? 'im-blatt' : ''}"><input class="pc-feld" data-pc-feld placeholder="${esc(platz || 'Sag oder schreib, was du ändern willst …')}" enterkeyhint="send" autocomplete="off">
+    <button class="pc-mikro" aria-label="Gedrückt halten und sprechen – loslassen sendet">${sym('mikrofon')}</button>
+    <button class="pc-senden" aria-label="Senden">${sym('senden')}</button>
+    <button class="pc-gespraech ${S3.pcGespraech ? 'an' : ''}" data-akt="pcGespraech" aria-label="Gesprächsmodus: zuhören und antworten">${sym('welle')}</button></div>`;
+}
+// Eingang: im 3D sofort ausführen; auf der Vorschau-Seite merken, ins 3D wechseln und dort ausführen
+function pcEingang(text, stimme) { text = (text || '').trim(); if (!text) return;
+  if (/^#\/skizze3d\//.test(location.hash) && S3.pid) { pcSenden(text, stimme); return; }
+  if (/^#\/grundriss/.test(location.hash) && GR.bild) { S3.chatWarte = (S3.chatWarte || []).concat([{ text, stimme }]); toast('Verstanden – ich öffne den Plan im 3D'); AKT.grFertig({ w: '3d' }); return; }
+  toast('Öffne zuerst einen Plan im 3D'); }
+// Feld: Enter oder Pfeil sendet
+document.addEventListener('keydown', (e) => { const f = e.target.closest && e.target.closest('[data-pc-feld]'); if (!f || e.key !== 'Enter') return; e.preventDefault(); const t = f.value; f.value = ''; pcEingang(t); });
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('.pc-senden'); if (!b) return; const f = b.parentElement.querySelector('[data-pc-feld]'); if (f && f.value.trim()) { const t = f.value; f.value = ''; pcEingang(t); } else if (f) f.focus(); });
+// Mikrofon: gedrückt halten → zuhören, loslassen → senden (wie Sprachnachricht)
+const PC_SR = () => window.SpeechRecognition || window.webkitSpeechRecognition;
+const PC_MIK = { rec: null, text: '', knopf: null };
+function pcMikroFehler(ev) { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') info('Das Mikrofon ist gesperrt. In der Adresszeile aufs Schloss → Berechtigungen → Mikrofon erlauben. In der Claude-Vorschau geht es nie – bitte joum-4d-build.pages.dev öffnen.'); }
+document.addEventListener('pointerdown', (e) => { const b = e.target.closest && e.target.closest('.pc-mikro'); if (!b) return; e.preventDefault(); const SR = PC_SR();
+  if (!SR) { info('Dieser Browser kann keine Sprache erkennen. Bitte die App in Chrome öffnen (joum-4d-build.pages.dev) – oder tippen.'); return; }
+  if (S3.pcGespraech) AKT.pcGespraech(); try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (er) {}
+  const r = new SR(); PC_MIK.rec = r; PC_MIK.text = ''; PC_MIK.knopf = b; let fertig = false; r.lang = typeof sprBcp === 'function' ? sprBcp() : 'de-DE'; r.interimResults = true; r.continuous = true;
+  const feld = b.parentElement.querySelector('[data-pc-feld]');
+  r.onresult = (ev) => { let s = ''; for (let i = 0; i < ev.results.length; i++) s += ev.results[i][0].transcript; PC_MIK.text = s; if (feld) feld.value = s; };
+  r.onerror = pcMikroFehler;
+  r.onend = () => { b.classList.remove('an'); if (fertig) return; fertig = true; const t = PC_MIK.text; if (feld) feld.value = ''; if (t.trim()) pcEingang(t, true); };
+  try { r.start(); b.classList.add('an'); if (navigator.vibrate) navigator.vibrate(20); } catch (er) {} });
+['pointerup', 'pointercancel'].forEach((ty) => document.addEventListener(ty, () => { if (PC_MIK.rec) { try { PC_MIK.rec.stop(); } catch (er) {} PC_MIK.rec = null; } }));
+document.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('.pc-mikro')) e.preventDefault(); });
+// Gesprächsmodus: einmal antippen → hört zu, antwortet (Stimme), hört wieder zu … bis erneut antippen oder „Stopp“
+AKT.pcGespraech = () => { const SR = PC_SR(); if (!SR) { info('Dieser Browser kann keine Sprache erkennen. Bitte die App in Chrome öffnen (joum-4d-build.pages.dev).'); return; }
+  S3.pcGespraech = !S3.pcGespraech; document.querySelectorAll('.pc-gespraech').forEach((b) => b.classList.toggle('an', S3.pcGespraech));
+  if (S3.pcGespraech) { toast('Ich höre zu – sprich einfach. Zum Beenden nochmal antippen.'); pcZuhoeren(); } else { try { PC_MIK.dauer && PC_MIK.dauer.stop(); } catch (e) {} } };
+function pcZuhoeren() { if (!S3.pcGespraech) return; if (window.speechSynthesis && speechSynthesis.speaking) { setTimeout(pcZuhoeren, 400); return; }
+  const SR = PC_SR(), r = new SR(); PC_MIK.dauer = r; r.lang = typeof sprBcp === 'function' ? sprBcp() : 'de-DE'; r.interimResults = false; r.continuous = false;
+  r.onresult = (ev) => { const t = ev.results[ev.results.length - 1][0].transcript.trim(); if (/^(stopp?|stop|ende|fertig|danke|tschüss)\b/i.test(t)) { S3.pcGespraech = false; document.querySelectorAll('.pc-gespraech').forEach((b) => b.classList.remove('an')); if (typeof sprich === 'function') sprich('Okay.', true, 'de-DE'); return; } pcEingang(t, true); };
+  r.onerror = (ev) => { pcMikroFehler(ev); if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { S3.pcGespraech = false; document.querySelectorAll('.pc-gespraech').forEach((b) => b.classList.remove('an')); } };
+  r.onend = () => { if (S3.pcGespraech) setTimeout(pcZuhoeren, 300); };
+  try { r.start(); } catch (e) { setTimeout(pcZuhoeren, 600); } }
 function pcEuro(n) { return (Math.round(n / 100) * 100).toLocaleString('de-DE') + ' €'; }
