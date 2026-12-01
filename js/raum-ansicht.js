@@ -61,7 +61,7 @@ s3BlattZeigen = function () {
   if (!B || !el || !['raumwahl', 'wandwahl', 'wandergebnis'].includes(B.art) && !(B.art === 'wand' && !B.detail && !B.alle)) return s3BlattZeigenW();
   const p = projekt(S3.pid), d = s3Daten(p), G = s3Geo(d); let h = '';
   if (B.art === 'raumwahl') { const r = G.raeume.find((x) => x.key === B.raum); if (!r) return s3BlattZeigenW();
-    h = `<div class="s3-kopf"><b>${esc(r.name)} · ${zahl(Math.round(r.flaeche * 10) / 10)} m²</b><button class="x" data-akt="s3Zu" aria-label="Schließen">×</button></div>
+    const li = s3LichtFlaeche(p, r); h = `<div class="s3-kopf"><b>${esc(r.name)} · ${zahl(Math.round(li * 10) / 10)} m²</b><button class="x" data-akt="s3Zu" aria-label="Schließen">×</button></div>
       <p class="klein grau">Was möchtest du hier machen? Wände kannst du auch direkt im Bild antippen.</p>
       <div class="umb-ideen"><button class="umb-idee" data-akt="rwMoebel"><b>Möbel & Einrichtung</b><span>Ideen für diesen Raum, Möbel hinzufügen</span></button>
         <button class="umb-idee" data-akt="rwGestalten"><b>Boden & Wände gestalten</b><span>Boden, Wandfarbe, Paneele, Fliesen</span></button>
@@ -87,3 +87,6 @@ AKT.rwOeffnen = () => { const k = S3.blatt && S3.blatt.raum; S3.umbWahl = k ? [k
 AKT.wwFarbe = () => { if (!S3.blatt) return; S3.blatt.detail = true; s3BlattZeigen(); };
 AKT.wwAbriss = () => { const p = projekt(S3.pid), d = s3Daten(p), G = s3Geo(d), w = G.waende.find((x) => x.i === S3.blatt.i); if (!w) return; if (!umbOeffnen(p, d, G, w)) return; speichern('Wand abgerissen'); s3Neu('Wand abgerissen'); S3.blatt = { art: 'wandergebnis', i: w.i }; setTimeout(s3BlattZeigen, 50); };
 AKT.wwZu = () => { const d = s3Daten(projekt(S3.pid)), i = S3.blatt && S3.blatt.i; if (i == null) return; umbSchliessen(d, i); speichern('Wand wieder geschlossen'); s3Neu('Wand geschlossen'); S3.blatt = null; const el = document.getElementById('s3-blatt'); if (el) el.classList.remove('an'); toast('Wand wieder geschlossen'); };
+
+/* Lichte Fläche (wie im Bauplan: innen zwischen den Wänden), 3D rechnet bis Wandmitte */
+function s3LichtFlaeche(p, r) { const v = Object.values((p && p.skizzeDicke) || {}).filter((x) => x > 0).sort((a, b) => a - b); if (!v.length || !r.poly) return r.flaeche; const h = v[Math.floor(v.length / 2)] / 200; let u = 0; r.poly.forEach((a, i) => { const b = r.poly[(i + 1) % r.poly.length]; u += Math.hypot(b[0] - a[0], b[1] - a[1]); }); return Math.max(r.flaeche * 0.5, r.flaeche - u * h); }

@@ -136,7 +136,7 @@ function grTexteAuswerten(texte) {
 
 /* ---------- Gesamt-Ablauf ---------- */
 async function grErkennen(datei, fort) {
-  fort = fort || (() => {});
+  fort = fort || (() => {}); GR.zusammengelegt = 0;
   fort('Datei wird gelesen …', 0.05); const { canvas: roh, texte, pdf } = await grDateiLesen(datei);
   fort('Plan wird ausgeschnitten …', 0.2); await new Promise((r) => setTimeout(r, 30));
   let zs = grZuschnitt(roh);
@@ -161,16 +161,54 @@ async function grErkennen(datei, fort) {
   { const gr = Math.max(canvas.width, canvas.height), zaehl = (L) => skSchleifen(L).filter((p) => grEchterRaum(p, gr)).length, vorher = zaehl(wa.linien);
     if (wa.linien.length >= 3 && vorher <= 1) { let best = null, bn = vorher; for (const f of [0.025, 0.045, 0.07, 0.1]) { const L2 = grVerbinden(wa.linien, gr * f), n2 = zaehl(L2); if (n2 > bn) { bn = n2; best = L2; } } if (best) { wa.linien = best; wa.dicken = best.map(() => wa.dicke); wa.handskizze = true; } } }
   fort('Räume werden erkannt …', 0.9);
-  const { flaechen, namen } = grTexteAuswerten(tx), raeume = skSchleifen(wa.linien).filter((p) => grEchterRaum(p, Math.max(canvas.width, canvas.height)));
+  const { flaechen, namen } = grTexteAuswerten(tx); let raeume = skSchleifen(wa.linien).filter((p) => grEchterRaum(p, Math.max(canvas.width, canvas.height)));
   // Maßstab aus Flächenangaben
   // Maßstab: nur Räume mit GENAU einer m²-Angabe (zusammengelegte Räume verfälschen sonst), Ausreißer (±20 %) verwerfen
-  const pruef = []; let ks = []; raeume.forEach((poly, i) => { const fs = flaechen.filter((q) => grInnen(poly, q.x, q.y)); if (fs.length === 1 && fs[0].m2 > 1 && fs[0].m2 < 120) { ks.push(Math.sqrt(fs[0].m2 * 10000 / skFlaeche(poly))); pruef.push({ i, m2: fs[0].m2 }); } }); ks.sort((a, b) => a - b);
+  const dk = (wa.dicken || []).filter((d) => d > 0).sort((a, b) => a - b), halb = (dk.length ? dk[Math.floor(dk.length / 2)] : wa.dicke || 0) / 2;
+  const pruef = []; let ks = []; raeume.forEach((poly, i) => { const fs = flaechen.filter((q) => grInnen(poly, q.x, q.y)); if (fs.length === 1 && fs[0].m2 > 1 && fs[0].m2 < 120) { ks.push(Math.sqrt(fs[0].m2 * 10000 / grLichteFlaeche(poly, halb))); pruef.push({ i, m2: fs[0].m2 }); } }); ks.sort((a, b) => a - b);
   let cmPx = ks.length ? ks[Math.floor(ks.length / 2)] : 0; if (ks.length >= 3) { const gut = ks.filter((k) => Math.abs(k / cmPx - 1) < 0.2); if (gut.length) { gut.sort((a, b) => a - b); cmPx = gut[Math.floor(gut.length / 2)]; } }
-  // Gegenprobe über die Außenwand: in Bauplänen 24–60 cm dick. Passt das nicht (oder fehlen m²-Angaben), Maßstab aus der Wanddicke (36,5 cm)
   let massQ = ks.length ? ks.length + ' Flächenangabe' + (ks.length > 1 ? 'n' : '') : '';
-  if (wa.dicke >= 6 && !wa.handskizze) { const wcm = wa.dicke * cmPx; if (!cmPx || wcm < 14 || wcm > 80) { cmPx = 36.5 / wa.dicke; massQ = 'Außenwand-Dicke (≈ 36,5 cm angenommen)'; } }
+  let kettenOk = false;
+  // Maßketten (Zahlen außen an den Seiten) haben Vorrang – das sind die echten Maße
+  let kette = null;
+  if (wa.linien.length >= 4 && !wa.handskizze) { try { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; wa.linien.forEach((l) => { x0 = Math.min(x0, l[0], l[2]); x1 = Math.max(x1, l[0], l[2]); y0 = Math.min(y0, l[1], l[3]); y1 = Math.max(y1, l[1], l[3]); });
+      const box = [x0, y0, x1, y1], rand = (wa.dicke || 8) * 0.6, seiteVon = (x, y) => y < y0 - rand ? 'oben' : y > y1 + rand ? 'unten' : x < x0 - rand ? 'links' : x > x1 + rand ? 'rechts' : null;
+      const zahlen = []; tx.forEach((t) => { const v = grMassZahl(t.s), sd = v && seiteVon(t.x, t.y); if (sd) zahlen.push({ v, x: t.x, y: t.y, seite: sd, quelle: 'text' }); });
+      if (!pdf) { fort('Maßketten werden gelesen …', 0.88); const M = Math.max(x1 - x0, y1 - y0) * 0.3, rw = roh.width, rh = roh.height, streifen = [];
+        const mach = (seite, X0, Y0, X1, Y1, dreh) => { // Bereich in Plan-Koordinaten → aus dem Original mit hoher Auflösung, Seiten gedreht
+          const rx0 = Math.max(0, zs.sx + X0 / zs.sk), ry0 = Math.max(0, zs.sy + Y0 / zs.sk), rx1 = Math.min(rw, zs.sx + X1 / zs.sk), ry1 = Math.min(rh, zs.sy + Y1 / zs.sk); if (rx1 - rx0 < 8 || ry1 - ry0 < 8) return;
+          const f = Math.min(4, 2600 / Math.max(rx1 - rx0, ry1 - ry0), Math.max(1.5, zs.sk * 1.6)), W = Math.round((rx1 - rx0) * f), Hh = Math.round((ry1 - ry0) * f), c = document.createElement('canvas'), ctx = c.getContext('2d', { willReadFrequently: true });
+          if (dreh) { c.width = Hh; c.height = W; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, Hh, W); ctx.translate(dreh > 0 ? Hh : 0, dreh > 0 ? 0 : W); ctx.rotate(dreh * Math.PI / 2); } else { c.width = W; c.height = Hh; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, Hh); }
+          ctx.drawImage(roh, rx0, ry0, rx1 - rx0, ry1 - ry0, 0, 0, W, Hh); ctx.setTransform(1, 0, 0, 1, 0, 0);
+          { const id = ctx.getImageData(0, 0, c.width, c.height), d = id.data; for (let i = 0; i < d.length; i += 4) { const v = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; d[i] = d[i + 1] = d[i + 2] = v < 160 ? 0 : 255; } ctx.putImageData(id, 0, 0); }
+          const zurueck = (u, v) => { let sx, sy; if (dreh > 0) { sx = v; sy = Hh - u; } else if (dreh < 0) { sx = W - v; sy = u; } else { sx = u; sy = v; } return [((rx0 + sx / f) - zs.sx) * zs.sk, ((ry0 + sy / f) - zs.sy) * zs.sk]; };
+          streifen.push({ c, seite, zurueck }); };
+        mach('oben', x0 - M, y0 - M, x1 + M, y0 - rand); mach('unten', x0 - M, y1 + rand, x1 + M, y1 + M);
+        mach('links', x0 - M, y0 - M, x0 - rand, y1 + M, 1); mach('rechts', x1 + rand, y0 - M, x1 + M, y1 + M, 1);
+        try { const z2 = await grZahlenStreifen(streifen, (p) => fort('Maßketten werden gelesen …', 0.88 + p * 0.1)); z2.forEach((q) => { if (seiteVon(q.x, q.y) === q.seite) zahlen.push(q); });
+          // Seitenketten auch andersherum gedreht probieren, falls kaum etwas gelesen wurde
+          const seitlich = zahlen.filter((q) => q.seite === 'links' || q.seite === 'rechts').length; if (seitlich < 2) { streifen.length = 0; mach('links', x0 - M, y0 - M, x0 - rand, y1 + M, -1); mach('rechts', x1 + rand, y0 - M, x1 + M, y1 + M, -1); const z3 = await grZahlenStreifen(streifen); z3.forEach((q) => { if (seiteVon(q.x, q.y) === q.seite) zahlen.push(q); }); } } catch (e) { console.warn(e); } }
+      kette = grKettenMassstab(zahlen, box, wa.dicke || 0); GR.kettenZahlen = zahlen;
+      if (kette) { const alt = cmPx; if (!alt || Math.abs(kette.k / alt - 1) < 0.35 || kette.paare >= 2) { cmPx = kette.k; kettenOk = true; massQ = 'Maßketten am Plan (' + kette.seiten.join(', ') + (kette.gesamt ? ', Gesamtmaß ' + zahl(kette.gesamt) + ' m' : '') + ')'; } } } catch (e) { console.warn('Maßketten', e); } }
+  // Gegenprobe über die Außenwand: in Bauplänen 24–60 cm dick. Passt das nicht (oder fehlen m²-Angaben), Maßstab aus der Wanddicke (36,5 cm)
+  if (wa.dicke >= 6 && !wa.handskizze && !kettenOk) { const wcm = wa.dicke * cmPx; if (!cmPx || wcm < 14 || wcm > 80) { cmPx = 36.5 / wa.dicke; massQ = 'Außenwand-Dicke (≈ 36,5 cm angenommen)'; } }
+  // Plan-Zahlen als Prüfung: Raum mit m²-Angabe ist viel kleiner erkannt, unbeschrifteter Nachbar ergänzt ihn genau → falsche Trennwand entfernen
+  if (cmPx && wa.linien.length) { const fl = (poly) => grLichteFlaeche(poly, halb) * cmPx * cmPx / 10000, gr = Math.max(canvas.width, canvas.height); let runde = 0, geaendert = true;
+    while (geaendert && runde++ < 4) { geaendert = false;
+      for (const A of raeume) { const fa = flaechen.filter((q) => grInnen(A, q.x, q.y)); if (fa.length !== 1) continue; const ist = fl(A), soll = fa[0].m2; if (ist > soll * 0.85) continue;
+        for (const Bp of raeume) { if (Bp === A || flaechen.some((q) => grInnen(Bp, q.x, q.y))) continue; if (Math.abs((ist + fl(Bp)) / soll - 1) > 0.1) continue;
+          const neuL = [], neuD = []; let weg = 0; wa.linien.forEach((l, i) => { const L = Math.hypot(l[2] - l[0], l[3] - l[1]), d0 = wa.dicken ? wa.dicken[i] : wa.dicke; if (L < 2) { neuL.push(l); neuD.push(d0); return; } const nx = -(l[3] - l[1]) / L, ny = (l[2] - l[0]) / L, o = halb + 3;
+            const ts = []; for (let k = 1; k < 40; k++) { const t = k / 40, mx = l[0] + (l[2] - l[0]) * t, my = l[1] + (l[3] - l[1]) * t, p1 = [mx + nx * o, my + ny * o], p2 = [mx - nx * o, my - ny * o]; if ((grInnen(A, p1[0], p1[1]) && grInnen(Bp, p2[0], p2[1])) || (grInnen(A, p2[0], p2[1]) && grInnen(Bp, p1[0], p1[1]))) ts.push(t); }
+            if (ts.length < 3) { neuL.push(l); neuD.push(d0); return; } const t0 = ts[0], t1 = ts[ts.length - 1];
+            // Schnittpunkte mit anderen Wänden → genau an der Kreuzung schneiden
+            const kreuz = []; wa.linien.forEach((m, j) => { if (j === i) return; const dx = l[2] - l[0], dy = l[3] - l[1], ex = m[2] - m[0], ey = m[3] - m[1], den = dx * ey - dy * ex; if (Math.abs(den) < 1e-6) return; const t = ((m[0] - l[0]) * ey - (m[1] - l[1]) * ex) / den, u = ((m[0] - l[0]) * dy - (m[1] - l[1]) * dx) / den; const tol = (halb + 4) / Math.hypot(ex, ey); if (t > -0.01 && t < 1.01 && u > -tol && u < 1 + tol) kreuz.push(t); });
+            const vor = kreuz.filter((t) => t <= t0).sort((a, b) => b - a)[0], nach = kreuz.filter((t) => t >= t1).sort((a, b) => a - b)[0], ca = vor != null ? vor : 0, cb = nach != null ? nach : 1; weg++;
+            const P = (t) => [l[0] + (l[2] - l[0]) * t, l[1] + (l[3] - l[1]) * t]; if (ca * L > 3) { const q = P(ca); neuL.push([l[0], l[1], q[0], q[1]]); neuD.push(d0); } if ((1 - cb) * L > 3) { const q = P(cb); neuL.push([q[0], q[1], l[2], l[3]]); neuD.push(d0); } });
+          if (weg) { wa.linien = neuL; if (wa.dicken) wa.dicken = neuD; geaendert = true; GR.zusammengelegt = (GR.zusammengelegt || 0) + 1; break; } }
+        if (geaendert) break; }
+      if (geaendert) { raeume = skSchleifen(wa.linien).filter((p) => grEchterRaum(p, gr)); pruef.length = 0; raeume.forEach((poly, i) => { const fs = flaechen.filter((q) => grInnen(poly, q.x, q.y)); if (fs.length === 1 && fs[0].m2 > 1 && fs[0].m2 < 120) pruef.push({ i, m2: fs[0].m2 }); }); } } }
   const raumNamen = raeume.map((poly) => { const n = namen.find((q) => grInnen(poly, q.x, q.y)); return n ? n.n : null; });
-  Object.assign(GR, { bild: canvas, w: canvas.width, h: canvas.height, texte: tx, linien: wa.linien, dicken: wa.dicken || [], oeff: wa.oeff, dicke: wa.dicke, cmPx, massQuelle: massQ, pruef, raeume, raumNamen, pdf });
+  Object.assign(GR, { bild: canvas, w: canvas.width, h: canvas.height, texte: tx, linien: wa.linien, dicken: wa.dicken || [], oeff: wa.oeff, dicke: wa.dicke, cmPx, massQuelle: massQ, pruef, kette, halbWand: halb, raeume, raumNamen, pdf });
   fort('Fertig', 1); return GR;
 }
 // Mehrere Versuche: volle Wände, Umriss-/Schraffur-Wände (schließen) – der Versuch mit den meisten echten Räumen gewinnt
@@ -249,7 +287,7 @@ function grVorschauHtml() {
   return `<div class="gr-ergebnis"><canvas id="gr-bild" class="gr-bild"></canvas></div>
     <div class="karte"><b>${n ? n + (n === 1 ? ' Raum' : ' Räume') + ' erkannt' : 'Keine geschlossenen Räume erkannt'}</b> <span class="klein grau">· ${GR.linien.length} Wände · ${GR.oeff.length} Türen/Fenster${GR.pdf ? ' · aus PDF' : ''}</span>
       ${GR.raumNamen && GR.raumNamen.some(Boolean) ? `<p class="klein">${GR.raumNamen.filter(Boolean).map(esc).join(', ')}</p>` : ''}
-      ${ohneMass ? `<p class="klein">Maßstab fehlt: Wie lang ist die <b style="color:#f28c28">orange markierte Wand</b>?</p><div class="zeile"><label class="feld" style="flex:1">Länge in Metern<input inputmode="decimal" placeholder="z. B. 4,20" value="${esc(GR.massM)}" data-ein="grMass" data-sofort="1"></label></div>` : `<p class="klein grau">Maßstab aus ${esc(GR.massQuelle)}.</p>${(GR.pruef || []).length ? `<div class="gr-pruef">${GR.pruef.map((q) => { const ist = skFlaeche(GR.raeume[q.i]) * GR.cmPx * GR.cmPx / 10000, ab = Math.abs(ist / q.m2 - 1); return `<span class="${ab < 0.12 ? 'ok' : ab < 0.3 ? 'mittel' : 'weit'}">${esc(GR.raumNamen[q.i] || 'Raum ' + (q.i + 1))}: ${zahl(Math.round(ist * 10) / 10)} m² · Plan ${zahl(q.m2)} m²</span>`; }).join('')}</div><p class="klein grau">Grün = passt. Rot = Raum anders erkannt als im Plan (z. B. zwei Räume zusammengelegt) – im 3D per Chat korrigieren oder „Im Plan korrigieren“.</p>` : ''}`}
+      ${ohneMass ? `<p class="klein">Maßstab fehlt: Wie lang ist die <b style="color:#f28c28">orange markierte Wand</b>?</p><div class="zeile"><label class="feld" style="flex:1">Länge in Metern<input inputmode="decimal" placeholder="z. B. 4,20" value="${esc(GR.massM)}" data-ein="grMass" data-sofort="1"></label></div>` : `<p class="klein grau">Maßstab aus ${esc(GR.massQuelle)}.</p>${GR.kette ? (() => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; GR.linien.forEach((l) => { x0 = Math.min(x0, l[0], l[2]); x1 = Math.max(x1, l[0], l[2]); y0 = Math.min(y0, l[1], l[3]); y1 = Math.max(y1, l[1], l[3]); }); const m = (v) => zahl(Math.round((v + GR.dicke) * GR.cmPx) / 100); return `<p class="klein"><b>Echte Maße:</b> ${GR.kette.paare} Kettenmaße gelesen, Haus außen ${m(x1 - x0)} × ${m(y1 - y0)} m${GR.kette.gesamt ? ` (Plan: ${zahl(GR.kette.gesamt)} m)` : ""}.</p>`; })() : ""}${(GR.pruef || []).length ? `<div class="gr-pruef">${GR.pruef.map((q) => { const ist = grLichteFlaeche(GR.raeume[q.i], GR.halbWand || 0) * GR.cmPx * GR.cmPx / 10000, ab = Math.abs(ist / q.m2 - 1), mm = grRaumMasse(GR.raeume[q.i], GR.cmPx, GR.halbWand || 0); return `<span class="${ab < 0.12 ? 'ok' : ab < 0.3 ? 'mittel' : 'weit'}">${esc(GR.raumNamen[q.i] || 'Raum ' + (q.i + 1))}: ${zahl(Math.round(mm[0] * 100) / 100)} × ${zahl(Math.round(mm[1] * 100) / 100)} m = ${zahl(Math.round(ist * 10) / 10)} m² · Plan ${zahl(q.m2)} m²</span>`; }).join('')}</div><p class="klein grau">Grün = passt. Rot = Raum anders erkannt als im Plan (z. B. zwei Räume zusammengelegt) – im 3D per Chat korrigieren oder „Im Plan korrigieren“.</p>` : ''}`}
       ${n ? '' : '<p class="klein">Tipp: „Trotzdem weiter“ – oder „Im Plan korrigieren“ und fehlende Wände ziehen.</p>'}
     </div>
     <div class="gr-knoepfe"><button class="btn voll" data-akt="grFertig" data-w="3d">${n ? 'Erkannt – weiter' : 'Trotzdem weiter'}</button>
@@ -340,3 +378,43 @@ async function grTreppeLesen(datei, fort) {
 }
 
 AKT.grSkip = () => { if (GR.ueberspringen) GR.ueberspringen(); else toast('Gleich fertig …'); };
+
+/* ---------- Maßketten lesen (wie im Architektenplan: Zahlen außen an den Seiten) ----------
+   Vorgehen wie Fachliteratur/Planer: Maßzahlen am Rand per Texterkennung lesen, je Seite zu Ketten ordnen.
+   Zwei benachbarte Kettenmaße a, b liegen mit ihren Mitten genau (a + b) / 2 auseinander → Maßstab.
+   Gesamtmaß (z. B. 10,25) = Außenkante des Hauses → Gegenprobe. Funktioniert ohne Server, im Handy. */
+function grMassZahl(s) { s = String(s).replace(/[oO]/g, '0').replace(/\s/g, '').replace(/^[^\d]+|[^\d]+$/g, '');
+  let m = s.match(/^(\d{1,2})[,.](\d{2,3})$/); if (m) { const v = parseFloat(m[1] + '.' + m[2]); return v >= 0.3 && v <= 40 ? v : 0; }
+  m = s.match(/^(\d{2,3})$/); if (m) { const v = parseInt(m[1], 10) / 100; return v >= 0.3 && v < 1 ? v : 0; } return 0; }
+async function grZahlenStreifen(streifen, fort) {
+  if (!streifen.length) return []; const T = await grOcrLaden(), basis = new URL('js/vendor/ocr/', location.href).href;
+  const w = await T.createWorker('deu', 1, { workerPath: basis + 'worker.min.js', corePath: basis, langPath: basis, gzip: true, workerBlobURL: false });
+  const erg = []; const ende = Date.now() + 40000;
+  try { try { await w.setParameters({ tessedit_pageseg_mode: '11', tessedit_char_whitelist: '0123456789,.' }); } catch (e) {}
+    for (let k = 0; k < streifen.length; k++) { if (Date.now() > ende || GR.kettenStopp) break; const st = streifen[k]; if (fort) fort(k / streifen.length);
+      const r = await Promise.race([w.recognize(st.c, {}, { blocks: true }), new Promise((ok) => setTimeout(() => ok(null), Math.max(1000, ende - Date.now())))]); if (!r) break;
+      (r.data.blocks || []).forEach((b) => (b.paragraphs || []).forEach((p) => (p.lines || []).forEach((l) => (l.words || []).forEach((wd) => { const v = grMassZahl(wd.text); if (!v || wd.confidence < 50) return;
+        const u = (wd.bbox.x0 + wd.bbox.x1) / 2, vv = (wd.bbox.y0 + wd.bbox.y1) / 2, P = st.zurueck(u, vv); erg.push({ v, x: P[0], y: P[1], seite: st.seite, quelle: 'ocr' }); })))); } }
+  finally { try { await w.terminate(); } catch (e) {} } return erg;
+}
+function grKettenMassstab(zahlen, box, dicke) {
+  // Zeilen je Seite bilden, Paare benachbarter Maße → Schätzungen in cm/px
+  const sch = [], gesamt = []; const B = box[2] - box[0] + dicke, H = box[3] - box[1] + dicke;
+  ['oben', 'unten', 'links', 'rechts'].forEach((seite) => { const horiz = seite === 'oben' || seite === 'unten', z = zahlen.filter((q) => q.seite === seite).map((q) => ({ v: q.v, a: horiz ? q.x : q.y, p: horiz ? q.y : q.x }));
+    // doppelte (gleicher Ort) zusammenfassen
+    const u = []; z.forEach((q) => { if (!u.some((o) => Math.abs(o.a - q.a) < 6 && Math.abs(o.p - q.p) < 6)) u.push(q); });
+    u.sort((a, b) => a.p - b.p); const zeilen = []; u.forEach((q) => { const zl = zeilen.find((r) => Math.abs(r.p - q.p) < Math.max(10, dicke * 0.8)); if (zl) { zl.l.push(q); zl.p = (zl.p * (zl.l.length - 1) + q.p) / zl.l.length; } else zeilen.push({ p: q.p, l: [q] }); });
+    zeilen.forEach((zl) => { zl.l.sort((a, b) => a.a - b.a); for (let i = 1; i < zl.l.length; i++) { const a = zl.l[i - 1], b = zl.l[i], d = b.a - a.a; if (d > 4) sch.push({ k: (a.v + b.v) / 2 * 100 / d, seite }); }
+      zl.l.forEach((q) => { const L = horiz ? B : H; if (q.v >= 3 && L > 50) gesamt.push({ k: q.v * 100 / L, v: q.v, seite }); }); }); });
+  const alle = sch.concat(gesamt); if (!alle.length) return null;
+  // Konsens: Wert, dem die meisten anderen Schätzungen (±5 %) zustimmen
+  let best = null; alle.forEach((e) => { const nah = alle.filter((o) => Math.abs(o.k / e.k - 1) < 0.05); const n = nah.length + nah.filter((o) => sch.includes(o)).length * 0.01; if (!best || n > best.n) best = { n, nah }; });
+  const nah = best.nah, paare = nah.filter((o) => sch.includes(o)).length, ges = nah.filter((o) => gesamt.includes(o));
+  if (nah.length < 2) return null; nah.sort((a, b) => a.k - b.k); let k = nah[Math.floor(nah.length / 2)].k;
+  // Gesamtmaß ist die längste Strecke im Plan → am genauesten; nehmen, wenn es zum Konsens passt
+  const gg = gesamt.filter((o) => Math.abs(o.k / k - 1) < 0.06).sort((a, b) => b.v - a.v)[0]; if (gg) k = gg.k;
+  return { k, paare, gesamt: ges.length ? ges.sort((a, b) => b.v - a.v)[0].v : 0, seiten: [...new Set(nah.map((o) => o.seite))] };
+}
+function grRaumMasse(poly, cmPx, halb) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; poly.forEach(([x, y]) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); });
+  const b = Math.max(0, (x1 - x0 - 2 * halb) * cmPx / 100), t = Math.max(0, (y1 - y0 - 2 * halb) * cmPx / 100); return [Math.max(b, t), Math.min(b, t)]; }
+function grLichteFlaeche(poly, halb) { let u = 0; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; u += Math.hypot(b[0] - a[0], b[1] - a[1]); } return Math.max(skFlaeche(poly) * 0.3, skFlaeche(poly) - u * halb); }

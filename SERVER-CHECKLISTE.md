@@ -223,3 +223,11 @@ Heute (v69) läuft die Erkennung komplett im Handy mit Faustregeln. Grenze: unge
 - 3D: Raum antippen → hineinzoomen + Auswahl (Möbel, Gestalten, Wand öffnen, Hineingehen).
 - Wand antippen → Beibehalten / Farbe & Material / Abreißen; nach Abriss Ergebnis: Zwischenwand (<17 cm) kein Träger, tragend: Spannweite, Trägerlänge (+2×25 cm Auflager), Kosten, Statiker-Hinweis, Unterzug im 3D.
 - Kein Server, keine Kosten pro Kunde – alles im Gerät.
+
+### v77 (echte Maße aus den Maßketten)
+- Wie in Fachliteratur und Planer-Programmen (Maßzahlen per Texterkennung lesen, den Maßlinien zuordnen): Die App liest die Maßketten außen am Plan (oben, unten, links, rechts; seitliche Zahlen werden dafür gedreht), nur Ziffern, im Handy mit Tesseract (kostenlos, kein Server).
+- Maßstab: Zwei benachbarte Kettenmaße a, b liegen mit ihren Mitten (a + b) / 2 auseinander → viele Schätzungen, Konsens (±5 %); Feinabgleich über das Gesamtmaß (z. B. 10,25 m = Außenkante). Vorrang vor m²-Angaben.
+- m²-Angaben werden jetzt mit der lichten Fläche verglichen (ohne halbe Wände) – vorher wurde bis Wandmitte gerechnet, dadurch alles ca. 6–8 % zu klein.
+- Falsche Trennwände: Ist ein Raum mit m²-Angabe viel kleiner erkannt und ergänzt ihn ein unbeschrifteter Nachbar genau (±10 %), wird nur das Wandstück dazwischen entfernt (an den Kreuzungen geschnitten).
+- Vorschau zeigt „Echte Maße: N Kettenmaße, Haus außen B × T m (Plan: …)“ und je Raum Länge × Breite; 3D zeigt die lichte Fläche wie im Plan.
+- Test mit dem Plan des Nutzers: Haus 10,25 m (Plan 10,25 m), Wohnzimmer 21,8 m² (Plan 21,23), Esszimmer 13,1 (12,89), Wintergarten 12,9 (13,53). ☐ Offen: Flur/Zimmer/Küche unten werden noch zusammengelegt (Wände mit Türöffnungen), Hauswirtschaft zu klein – später Kettenmaße auch als Wandpositionen nutzen (Wände an Kettenstriche ausrichten) oder KI-Server (6b).
