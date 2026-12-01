@@ -163,10 +163,14 @@ async function grErkennen(datei, fort) {
   fort('Räume werden erkannt …', 0.9);
   const { flaechen, namen } = grTexteAuswerten(tx), raeume = skSchleifen(wa.linien).filter((p) => grEchterRaum(p, Math.max(canvas.width, canvas.height)));
   // Maßstab aus Flächenangaben
-  const ks = []; raeume.forEach((poly) => { const f = flaechen.find((q) => grInnen(poly, q.x, q.y)); if (f && f.m2 > 1) ks.push(Math.sqrt(f.m2 * 10000 / skFlaeche(poly))); }); ks.sort((a, b) => a - b);
-  const cmPx = ks.length ? ks[Math.floor(ks.length / 2)] : 0;
+  // Maßstab: nur Räume mit GENAU einer m²-Angabe (zusammengelegte Räume verfälschen sonst), Ausreißer (±20 %) verwerfen
+  const pruef = []; let ks = []; raeume.forEach((poly, i) => { const fs = flaechen.filter((q) => grInnen(poly, q.x, q.y)); if (fs.length === 1 && fs[0].m2 > 1 && fs[0].m2 < 120) { ks.push(Math.sqrt(fs[0].m2 * 10000 / skFlaeche(poly))); pruef.push({ i, m2: fs[0].m2 }); } }); ks.sort((a, b) => a - b);
+  let cmPx = ks.length ? ks[Math.floor(ks.length / 2)] : 0; if (ks.length >= 3) { const gut = ks.filter((k) => Math.abs(k / cmPx - 1) < 0.2); if (gut.length) { gut.sort((a, b) => a - b); cmPx = gut[Math.floor(gut.length / 2)]; } }
+  // Gegenprobe über die Außenwand: in Bauplänen 24–60 cm dick. Passt das nicht (oder fehlen m²-Angaben), Maßstab aus der Wanddicke (36,5 cm)
+  let massQ = ks.length ? ks.length + ' Flächenangabe' + (ks.length > 1 ? 'n' : '') : '';
+  if (wa.dicke >= 6 && !wa.handskizze) { const wcm = wa.dicke * cmPx; if (!cmPx || wcm < 14 || wcm > 80) { cmPx = 36.5 / wa.dicke; massQ = 'Außenwand-Dicke (≈ 36,5 cm angenommen)'; } }
   const raumNamen = raeume.map((poly) => { const n = namen.find((q) => grInnen(poly, q.x, q.y)); return n ? n.n : null; });
-  Object.assign(GR, { bild: canvas, w: canvas.width, h: canvas.height, texte: tx, linien: wa.linien, dicken: wa.dicken || [], oeff: wa.oeff, dicke: wa.dicke, cmPx, massQuelle: ks.length ? ks.length + ' Flächenangabe' + (ks.length > 1 ? 'n' : '') : '', raeume, raumNamen, pdf });
+  Object.assign(GR, { bild: canvas, w: canvas.width, h: canvas.height, texte: tx, linien: wa.linien, dicken: wa.dicken || [], oeff: wa.oeff, dicke: wa.dicke, cmPx, massQuelle: massQ, pruef, raeume, raumNamen, pdf });
   fort('Fertig', 1); return GR;
 }
 // Mehrere Versuche: volle Wände, Umriss-/Schraffur-Wände (schließen) – der Versuch mit den meisten echten Räumen gewinnt
@@ -245,7 +249,7 @@ function grVorschauHtml() {
   return `<div class="gr-ergebnis"><canvas id="gr-bild" class="gr-bild"></canvas></div>
     <div class="karte"><b>${n ? n + (n === 1 ? ' Raum' : ' Räume') + ' erkannt' : 'Keine geschlossenen Räume erkannt'}</b> <span class="klein grau">· ${GR.linien.length} Wände · ${GR.oeff.length} Türen/Fenster${GR.pdf ? ' · aus PDF' : ''}</span>
       ${GR.raumNamen && GR.raumNamen.some(Boolean) ? `<p class="klein">${GR.raumNamen.filter(Boolean).map(esc).join(', ')}</p>` : ''}
-      ${ohneMass ? `<p class="klein">Maßstab fehlt: Wie lang ist die <b style="color:#f28c28">orange markierte Wand</b>?</p><div class="zeile"><label class="feld" style="flex:1">Länge in Metern<input inputmode="decimal" placeholder="z. B. 4,20" value="${esc(GR.massM)}" data-ein="grMass" data-sofort="1"></label></div>` : `<p class="klein grau">Maßstab aus ${esc(GR.massQuelle)}.</p>`}
+      ${ohneMass ? `<p class="klein">Maßstab fehlt: Wie lang ist die <b style="color:#f28c28">orange markierte Wand</b>?</p><div class="zeile"><label class="feld" style="flex:1">Länge in Metern<input inputmode="decimal" placeholder="z. B. 4,20" value="${esc(GR.massM)}" data-ein="grMass" data-sofort="1"></label></div>` : `<p class="klein grau">Maßstab aus ${esc(GR.massQuelle)}.</p>${(GR.pruef || []).length ? `<div class="gr-pruef">${GR.pruef.map((q) => { const ist = skFlaeche(GR.raeume[q.i]) * GR.cmPx * GR.cmPx / 10000, ab = Math.abs(ist / q.m2 - 1); return `<span class="${ab < 0.12 ? 'ok' : ab < 0.3 ? 'mittel' : 'weit'}">${esc(GR.raumNamen[q.i] || 'Raum ' + (q.i + 1))}: ${zahl(Math.round(ist * 10) / 10)} m² · Plan ${zahl(q.m2)} m²</span>`; }).join('')}</div><p class="klein grau">Grün = passt. Rot = Raum anders erkannt als im Plan (z. B. zwei Räume zusammengelegt) – im 3D per Chat korrigieren oder „Im Plan korrigieren“.</p>` : ''}`}
       ${n ? '' : '<p class="klein">Tipp: „Trotzdem weiter“ – oder „Im Plan korrigieren“ und fehlende Wände ziehen.</p>'}
     </div>
     <div class="gr-knoepfe"><button class="btn voll" data-akt="grFertig" data-w="3d">${n ? 'Erkannt – weiter' : 'Trotzdem weiter'}</button>

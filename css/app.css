@@ -705,3 +705,8 @@ body.mit-leiste #mikro-knopf,body.mit-leiste #sprech-knopf{display:none}
 .s3-voll.kompakt .s3-unten{padding-top:24px}
 .s3-voll.kompakt .lauf-pad{bottom:calc(150px + env(safe-area-inset-bottom))}
 .s3-titel{position:relative}.s3-kompakt{position:absolute;right:0;top:-4px;margin:0}
+.gr-pruef{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.gr-pruef span{font-size:12px;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.08)}
+.gr-pruef .ok{background:rgba(31,157,85,.25)}.gr-pruef .mittel{background:rgba(242,180,40,.25)}.gr-pruef .weit{background:rgba(210,59,42,.3)}
+.ww-ergebnis{border-radius:14px;padding:12px;margin:8px 0;border:1px solid rgba(255,255,255,.15)}
+.ww-ergebnis.gruen{background:rgba(31,157,85,.2);border-color:rgba(31,157,85,.5)}.ww-ergebnis.orange{background:rgba(242,140,40,.18);border-color:rgba(242,140,40,.5)}.ww-ergebnis.rot{background:rgba(210,59,42,.2);border-color:rgba(210,59,42,.5)}
+.ww-ergebnis b{display:block;margin-bottom:4px}.ww-ergebnis p{margin:4px 0;font-size:13px;line-height:1.4}

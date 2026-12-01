@@ -322,7 +322,7 @@ function s3Mini() {
   el.innerHTML = `<span>Grundriss</span><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${G.raeume.map((r) => `<polygon data-akt="s3RaumChip" data-k="${r.key}" points="${r.poly.map(([x, z]) => X(x).toFixed(1) + ',' + Z(z).toFixed(1)).join(' ')}" class="${r.key === S3.raum ? 'an' : ''}"/>`).join('')}${pos ? `<g transform="translate(${X(pos.px).toFixed(1)},${Z(pos.pz).toFixed(1)}) rotate(${(-pos.yaw * 180 / Math.PI).toFixed(0)})"><path d="M0,0 L-7,-12 A14,14 0 0 1 7,-12 Z" fill="rgba(242,140,40,.45)"/><circle r="3" fill="#f28c28" stroke="#fff" stroke-width="1"/></g>` : ''}</svg>`;
 }
 AKT.s3RaumChip = (dd) => { const v = S3.v; S3.raum = dd.k; S3.tour = null; s3Leiste(); if (!v) return; const r = v.G.raeume.find((x) => x.key === dd.k); if (!r) return;
-  if (S3.modus === 'laufen' && v.fahre) { const [px, pz, yaw] = s3Startpunkt(v.d, r.poly); v.fahre(px, pz, yaw, 1100); } else if (S3.modus === 'oben' && typeof s3RaumFokus === 'function') s3RaumFokus(dd.k); else AKT.s3Pin({ k: dd.k }); };
+  if (S3.modus === 'laufen' && v.fahre) { const [px, pz, yaw] = s3Startpunkt(v.d, r.poly); v.fahre(px, pz, yaw, 1100); } else if (S3.modus === 'oben' && typeof s3RaumAntippen === 'function') s3RaumAntippen(dd.k); else AKT.s3Pin({ k: dd.k }); };
 AKT.s3Gestalten = () => { S3.kat = null; S3.blatt = { art: 'gestalten' }; s3BlattZeigen(); };
 AKT.s3Kosten = () => { S3.blatt = { art: 'kosten' }; s3BlattZeigen(); };
 HILFE.s3Stile = 'Fertige Kombinationen wie von Innenarchitekten: ein Tipp gestaltet Boden, Wände, Akzentwand und Decke.';
@@ -563,7 +563,7 @@ function s3Tippen(hit) {
     const tt = w ? Math.max(0, Math.min(1, ((hit.point.x - w.ax) * w.ux + (hit.point.z - w.az) * w.uz) / w.L)) : 0.5;
     S3.blatt = { art: 'wand', i: u.i, seite, t: tt }; s3BlattZeigen(); return;
   }
-  if (u.art === 'boden') { if (S3.modus === 'laufen' && v.gehZu) { v.gehZu(hit.point.x, hit.point.z); return; } if (S3.modus === 'praes') { AKT.s3Pin({ k: u.raum }); return; } S3.kat = null; S3.blatt = { art: 'boden', raum: u.raum }; s3BlattZeigen(); return; }
+  if (u.art === 'boden') { if (S3.modus === 'laufen' && v.gehZu) { v.gehZu(hit.point.x, hit.point.z); return; } if ((S3.modus === 'praes' || S3.modus === 'oben') && typeof s3RaumAntippen === 'function') { s3RaumAntippen(u.raum); return; } S3.kat = null; S3.blatt = { art: 'boden', raum: u.raum }; s3BlattZeigen(); return; }
   if (u.art === 'decke') { S3.blatt = { art: 'decke' }; s3BlattZeigen(); }
 }
 function s3Fertig(grund) { speichern(); s3Welt(); const p = S3.v && S3.v.p || projekt(S3.pid); if (p) s3Info(p); }
