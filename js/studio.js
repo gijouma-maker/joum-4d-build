@@ -195,7 +195,6 @@ function studioVarianten(o) {
   let konzepte = st.konzepte;
   if (art === 'kind' && typeof KIND_K !== 'undefined' && o.raum !== 'babyzimmer') { const i = Math.max(0, STILE.findIndex((x) => x.id === o.stil)) % KIND_K.length; konzepte = KIND_K.slice(i).concat(KIND_K.slice(0, i), st.konzepte); }
   if (art === 'fit' && typeof FIT_KEYS !== 'undefined') { const i = Math.max(0, STILE.findIndex((x) => x.id === o.stil)) % FIT_KEYS.length; konzepte = FIT_KEYS.slice(i).concat(FIT_KEYS.slice(0, i)); }
-  if (typeof D_KONZEPTE !== 'undefined' && D_KONZEPTE[art] && o.raum !== 'babyzimmer') { const dk = D_KONZEPTE[art], i = Math.max(0, STILE.findIndex((x) => x.id === o.stil)) % dk.length; konzepte = dk.slice(i).concat(dk.slice(0, i)); }
   if (art === 'ankl' && typeof ANK_KEYS !== 'undefined') { const i = Math.max(0, STILE.findIndex((x) => x.id === o.stil)) % ANK_KEYS.length; konzepte = ANK_KEYS.slice(i).concat(ANK_KEYS.slice(0, i)); }
   if (art === 'wasch') { const i = Math.max(0, STILE.findIndex((x) => x.id === o.stil)) % WASCH_K.length; konzepte = WASCH_K.slice(i).concat(WASCH_K.slice(0, i)); }
   const flaeche = (k) => k[2] * Math.max(k[3], 4), prio = (k) => (ebene(k[0]) !== 'boden' ? 2 : WICHTIG.test(k[0]) ? 0 : 1);
@@ -242,8 +241,8 @@ function studioSeite(rid, q) {
     </details>
     <p class="klein grau">${esc(st.text)}</p>
     <div class="varianten">${vs.map((x, i) => `<button class="variante-karte ${i === sel ? 'an' : ''}" data-akt="studioWahl" ${d} data-i="${i}">
-      ${raumSVG(o, x.plan)}<b>${esc(x.titel)}</b><span class="klein">${x.fehlt ? sym('warn') + ' ' + x.fehlt + ' passt nicht' : x.ersetzt ? '↺ angepasst' : '✓ passt'} · ca. ${euro(Math.round((x.kosten.wert + (x.kosten.arbeit ? x.kosten.arbeit.selbst : 0)) / 50) * 50)}</span></button>`).join('')}</div>
-    <button class="btn voll ki-knopf" data-akt="studioKI" ${d}>${sym('funkeln')}Mehr Ideen von anderen KIs holen</button>
+      ${raumSVG(o, x.plan)}<b>${esc(x.titel)}</b><span class="klein">${x.fehlt ? '⚠ ' + x.fehlt + ' passt nicht' : x.ersetzt ? '↺ angepasst' : '✓ passt'} · ca. ${euro(Math.round((x.kosten.wert + (x.kosten.arbeit ? x.kosten.arbeit.selbst : 0)) / 50) * 50)}</span></button>`).join('')}</div>
+    <button class="btn voll ki-knopf" data-akt="studioKI" ${d}>✨ Mehr Ideen von anderen KIs holen</button>
     ${nicht.length ? `<details class="klein grau"><summary>${nicht.length} Idee(n) passen hier nicht</summary><ul>${nicht.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}
     ${v ? `<section class="karte"><h3>${esc(v.titel)}</h3><p class="klein">${esc(v.unter)}</p>
       <div class="studio-plan" data-k="${esc(v.konzept || '')}">${raumSVG(o, v.plan)}</div>
@@ -252,14 +251,14 @@ function studioSeite(rid, q) {
       <div class="zeile wrap">${[...new Map(v.plan.filter((e) => !e.gruppe).map((e) => [e.n, e])).values()].map((e) => `<button class="chip teil-chip ${e.konzept ? 'konzept' : ''}" data-akt="studioTeil" ${d} data-n="${esc(e.n)}">${esc(e.n)}${v.plan.filter((x) => x.n === e.n).length > 1 ? ' ×' + v.plan.filter((x) => x.n === e.n).length : ''}</button>`).join('')}<button class="chip plus" data-akt="studioPlus" ${d}>＋ Hinzufügen</button></div>
       <ul class="los-pruef">${v.ergebnis.filter((x) => !x.ok || x.ersatz || x.verschoben || x.neu).map((x) => x.ok
         ? `<li class="gelb">${x.neu ? '＋' : x.ersatz ? '↺' : '→'} <b>${esc(x.el ? x.el.n : x.n)}</b>${x.ersatz ? ` statt ${esc(x.ersatz)}` : ''}${x.verschoben ? ` – nicht vors Fenster, sondern ${o.fensterPos && wandVon(x.el) === o.fensterPos.wand ? 'daneben' : 'an die ' + (WAND_NAME[wandVon(x.el)] || 'Raummitte')}` : ''}${x.neu ? ' – ' + esc(x.grundNeu) : ''}</li>`
-        : `<li class="nein">✗ <b>${esc(x.n)}</b>: ${esc(x.grund)}${x.tipp ? `<div class="klein gelb">${sym('birne')} ${esc(x.tipp)}</div>` : ''}</li>`).join('') || '<li class="ok">✓ Alles passt – Tür frei, Abstände und Fenster geprüft.</li>'}</ul>
+        : `<li class="nein">✗ <b>${esc(x.n)}</b>: ${esc(x.grund)}${x.tipp ? `<div class="klein gelb">💡 ${esc(x.tipp)}</div>` : ''}</li>`).join('') || '<li class="ok">✓ Alles passt – Tür frei, Abstände und Fenster geprüft.</li>'}</ul>
       <div class="los-kosten">
         <div class="zeile"><span style="flex:1">Möbel & Ausstattung (${esc(M.name)})</span><b>ca. ${euro(Math.round(v.kosten.wert / 10) * 10)}</b></div>
         ${v.kosten.arbeit ? `<div class="zeile"><span style="flex:1">${esc(v.kosten.arbeit.t)}</span><b>selbst ca. ${euro(Math.round(v.kosten.arbeit.selbst / 10) * 10)}</b></div>` : ''}
         <div class="zeile"><span style="flex:1">+ Montage durch Handwerker</span><b>ca. ${euro(v.kosten.montage)}</b></div>
         <div class="klein grau">Spanne ${euro(v.kosten.min)} – ${euro(v.kosten.max)} · Richtwerte</div>
       </div>
-      <div class="zeile wrap"><button class="btn hell" data-akt="studioNehmen" ${d}>Gefällt mir – übernehmen</button><button class="btn" data-akt="studioDruck" ${d}>${sym('dokument')}PDF für Handwerker</button><button class="btn" data-akt="studioTeilen" ${d}>${sym('link')}Teilen</button><button class="btn" data-akt="studio4D" ${d}>${ICON.film || '▶'} 4D-Film</button><button class="btn" data-akt="studioEinkauf" ${d}>Einkaufsliste</button><button class="btn ar-knopf" data-akt="studioAR" ${d}>${ICON.kamera} In echt ansehen (AR)</button></div>
+      <div class="zeile wrap"><button class="btn hell" data-akt="studioNehmen" ${d}>Gefällt mir – übernehmen</button><button class="btn" data-akt="studioDruck" ${d}>📄 PDF für Handwerker</button><button class="btn" data-akt="studioTeilen" ${d}>🔗 Teilen</button><button class="btn" data-akt="studio4D" ${d}>${ICON.film || '▶'} 4D-Film</button><button class="btn" data-akt="studioEinkauf" ${d}>Einkaufsliste</button><button class="btn ar-knopf" data-akt="studioAR" ${d}>${ICON.kamera} In echt ansehen (AR)</button></div>
     </section>` : '<div class="hinweis">Keine Idee passt mit dieser Auswahl – Maße prüfen oder Teile entfernen.</div>'}
     ${typeof anschlussKarte === 'function' ? anschlussKarte(o, d, v) : ''}
     ${typeof vnKarte === 'function' ? vnKarte(o, d) : ''}
@@ -274,7 +273,7 @@ function studioSeite(rid, q) {
       <div class="unter">Fenster</div>
       <div class="zeile wrap"><button class="chip ${!F && o.fenster === false ? 'an' : ''}" data-akt="studioFenster" ${d} data-w="-1">Kein Fenster</button>${[0, 1, 2].map((w) => `<button class="chip ${F && F.wand === w ? 'an' : ''}" data-akt="studioFenster" ${d} data-w="${w}">${['oben', 'rechts', 'unten'][w]}</button>`).join('')}${F ? `<button class="chip ${F.typ === 'tuer' ? 'an' : ''}" data-akt="studioGlastuer" ${d}>Glastür / Balkontür</button><label class="feld mini">Breite cm<input inputmode="numeric" data-ein="studioFensterB" ${d} value="${Math.round(F.b)}"></label>` : ''}</div>
       <div class="unter">Foto, Skizze, Vorbild</div>
-      <div class="zeile wrap"><button class="chip" data-akt="studioZu" ${d} data-z="fotomessen">${ICON.kamera} Raum messen per Foto</button><button class="chip" data-akt="studioZu" ${d} data-z="skizze">${ICON.stift} Skizze zeichnen</button><button class="chip" data-akt="laserVerbinden">${sym('lineal')}Laser verbinden</button>${dateiKnopf(o.vorbild ? 'Anderes Vorbild' : 'Vorbild-Bild', 'studioVorbild', o.entwurf ? { r: o.raum } : { p: o.id }, { icon: ICON.bild, klasse: 'chip-knopf' })}</div>
+      <div class="zeile wrap"><button class="chip" data-akt="studioZu" ${d} data-z="fotomessen">${ICON.kamera} Raum messen per Foto</button><button class="chip" data-akt="studioZu" ${d} data-z="skizze">${ICON.stift} Skizze zeichnen</button><button class="chip" data-akt="laserVerbinden">📏 Laser verbinden</button>${dateiKnopf(o.vorbild ? 'Anderes Vorbild' : 'Vorbild-Bild', 'studioVorbild', o.entwurf ? { r: o.raum } : { p: o.id }, { icon: ICON.bild, klasse: 'chip-knopf' })}</div>
       ${bilderLeiste(o)}
     </section>
     <a class="btn voll" href="#/bauteile">Bauteile erklärt in echtem 3D (Holzständer, Dachstuhl)</a>
@@ -295,7 +294,7 @@ function studio3D(o, v) {
   window.GRUPPEN_FARBE_3D = GRUPPEN_FARBE;
   const dd = o.entwurf ? { r: o.raum } : { p: o.id };
   box.insertAdjacentHTML('beforeend', '');
-  try { zeigeRaum3D(box, c, M.stil, null, (was) => { if (typeof studio3DAntippen === 'function') studio3DAntippen(o, dd, was); }); box.insertAdjacentHTML('beforeend', `<button class="studio-innen" data-akt="studioInnen">${c._innen ? '⤴ Von oben' : sym('auge') + ' Von innen'}</button>`); } catch (e) { box.insertAdjacentHTML('beforeend', '<p class="klein" style="padding:12px">3D braucht WebGL.</p>'); }
+  try { zeigeRaum3D(box, c, M.stil, null, (was) => { if (typeof studio3DAntippen === 'function') studio3DAntippen(o, dd, was); }); box.insertAdjacentHTML('beforeend', `<button class="studio-innen" data-akt="studioInnen">${c._innen ? '⤴ Von oben' : '👁 Von innen'}</button>`); } catch (e) { box.insertAdjacentHTML('beforeend', '<p class="klein" style="padding:12px">3D braucht WebGL.</p>'); }
 }
 function studioAktuell(d) { const o = studioObj(d); const { vs } = studioVarianten(o); return { o, v: vs[Math.min(losStatus(o).sel || 0, vs.length - 1)] }; }
 

@@ -12,10 +12,7 @@ const GARTEN_FARBEN = {
   beet: ['#e58fb5', '#c9a0e0', '#e0a040', '#6b5a48'],
   hochbeet: ['#7aa850', '#5c9a3a', '#c08a3a', '#5a4a3a'],
   insel: ['#e8d36a', '#b8a0e8', '#d9783a', '#7a6a58'],
-  lavendel: ['#7a9a6a', '#9d7ed6', '#8a8a6a', '#7a7a6a'],
-  praerie: ['#8fb060', '#c9a860', '#d4a050', '#b09a70'], // Gräser bleiben im Winter stehen
-  regengarten: ['#6fa050', '#5c8a3a', '#a08a40', '#7a7a6a'],
-  pflanzwand: ['#6aa04a', '#3f7a2a', '#8a7a3a', '#5a6a4a']
+  lavendel: ['#7a9a6a', '#9d7ed6', '#8a8a6a', '#7a7a6a']
 };
 
 const GARTEN_VORSCHLAEGE = [
@@ -117,10 +114,6 @@ const GARTEN_STILE = [
   { id: 'familie', n: 'Familien- & Spielgarten', pflege: 'mittel', belag: 'wpc', text: 'Viel Rasen, Spielbereich mit Fallschutz, Naschbeet, kein offenes Wasser.' },
   { id: 'japan', n: 'Japanisch inspiriert', pflege: 'mittel', belag: 'holz', text: 'Ruhige Kiesflächen, Trittsteine, Ahorn, Moos und Bambus in Rhizomsperre.' },
   { id: 'nutz', n: 'Selbstversorger', pflege: 'hoch', belag: 'beton', text: 'Viele Hochbeete, Beerensträucher, Obstbäume, Kompost, Regentonne.' },
-  { id: 'wellness', n: 'Wellness-Garten mit Sauna', pflege: 'mittel', belag: 'holz', extras: ['sauna', 'badefass', 'dusche', 'licht'], text: 'Fasssauna, Badefass (Hot Tub), Außendusche, Holzdeck, Sichtschutz und warmes Licht – Trend 2026: Wellness-Bereiche im Garten.' },
-  { id: 'sommerkueche', n: 'Sommerküche & Feuerstelle', pflege: 'gering', belag: 'stein', extras: ['pergola', 'kueche', 'feuer', 'licht'], text: 'Lamellen-Pergola über der Terrasse, Outdoor-Küche mit Grill und Spüle, Feuerschale mit Sitzkreis – der Garten als zweites Wohnzimmer.' },
-  { id: 'praerie', n: 'Präriegarten (naturnah)', pflege: 'gering', belag: 'beton', extras: ['praerie'], text: 'Dichte, vielschichtige Pflanzung aus Gräsern und Stauden in Splittmulch, Trittsteine. Wenig Gießen, gut für Insekten, im Winter stehen lassen.' },
-  { id: 'klima', n: 'Klimagarten (Schwammgarten)', pflege: 'mittel', belag: 'stein', extras: ['regengarten', 'zisterne', 'pflanzwand'], text: 'Regenwasser bleibt im Garten: Zisterne, Regengarten-Mulde, sickerfähiges Pflaster, trockenheitsfeste Pflanzen, Pflanzwand gegen Hitze.' },
   { id: 'lounge', n: 'Lounge & Abend', pflege: 'gering', belag: 'wpc', text: 'Große Terrasse, Sitzecke, Sichtschutz, indirektes Licht, wenig Rasen.' }
 ];
 
@@ -136,20 +129,20 @@ function gartenErzeugen(L, T, stil, wunsch) {
   if (wunsch.terrasse === 'kleiner') { tw *= 0.75; tt *= 0.8; }
   el.push({ k: 'terrasse', x: 0.3, y: 0.3, w: tw, h: tt, n: 'Terrasse ' + B.n, mat: belag }); add(`Terrasse ${B.n} ${(tw * tt).toFixed(0)} m²`, tw * tt * B.preis);
   const rest = { x: 0.3, y: tt + 0.6, w: L - 0.6, h: T - tt - 1.2 };
-  const rasen = wunsch.rasen !== false && !['medi', 'japan', 'praerie'].includes(stil.id);
+  const rasen = wunsch.rasen !== false && !['medi', 'japan'].includes(stil.id);
   // Fläche hinter der Terrasse
   if (rasen) { el.push({ k: 'rasen', x: rest.x, y: rest.y, w: rest.w, h: rest.h, n: stil.id === 'familie' ? 'Spielrasen' : stil.id === 'natur' ? 'Blumenwiese/Rasen' : 'Rollrasen' }); add(`Rasen ${(rest.w * rest.h).toFixed(0)} m²`, rest.w * rest.h * 10); }
-  else { el.push({ k: 'kies', x: rest.x, y: rest.y, w: rest.w, h: rest.h, n: stil.id === 'japan' ? 'Kiesgarten (geharkt)' : stil.id === 'praerie' ? 'Splittmulch' : 'Kiesgarten' }); add(`Kiesfläche ${(rest.w * rest.h).toFixed(0)} m²`, rest.w * rest.h * 25); }
+  else { el.push({ k: 'kies', x: rest.x, y: rest.y, w: rest.w, h: rest.h, n: stil.id === 'japan' ? 'Kiesgarten (geharkt)' : 'Kiesgarten' }); add(`Kiesfläche ${(rest.w * rest.h).toFixed(0)} m²`, rest.w * rest.h * 25); }
   // Fläche neben der Terrasse
   if (L - tw > 2) {
     const nx = tw + 0.8, nw = L - tw - 1.1;
-    if (['modern', 'medi', 'japan', 'praerie', 'sommerkueche'].includes(stil.id)) { el.push({ k: 'kies', x: nx, y: 0.3, w: nw, h: tt, n: 'Kies mit Gräsern' }); add('Kies + Gräser', nw * tt * 30); }
+    if (stil.id === 'modern' || stil.id === 'medi' || stil.id === 'japan') { el.push({ k: 'kies', x: nx, y: 0.3, w: nw, h: tt, n: 'Kies mit Gräsern' }); add('Kies + Gräser', nw * tt * 30); }
     else if (stil.id === 'familie') { el.push({ k: 'spiel', x: nx, y: 0.3, w: nw, h: tt, n: 'Schaukel + Fallschutz' }); add('Spielbereich mit Fallschutz', 1500); }
     else { el.push({ k: 'beet', x: nx, y: 0.3, w: nw, h: tt, n: 'Staudenbeet' }); add('Stauden', nw * tt * 35); }
   }
   // Weg
   const wx = Math.min(L - 1.5, tw * 0.5);
-  el.push({ k: 'weg', x: wx, y: tt + 0.3, w: 1, h: T - tt - 0.6, n: ['japan', 'praerie'].includes(stil.id) ? 'Trittsteine' : 'Gartenweg' }); add(`Gartenweg ${(T - tt).toFixed(0)} m`, (T - tt) * 1 * 60);
+  el.push({ k: 'weg', x: wx, y: tt + 0.3, w: 1, h: T - tt - 0.6, n: stil.id === 'japan' ? 'Trittsteine' : 'Gartenweg' }); add(`Gartenweg ${(T - tt).toFixed(0)} m`, (T - tt) * 1 * 60);
   // Beete am Rand
   if (!kl) { el.push({ k: stil.id === 'medi' ? 'lavendel' : 'beet', x: 0.3, y: T - 1.6, w: Math.max(1, wx - 0.6), h: 1.2, n: stil.id === 'medi' ? 'Lavendel' : 'Randbeet' }); add('Randbeet', (wx - 0.6) * 1.2 * 35); }
   // Hochbeete
@@ -163,34 +156,16 @@ function gartenErzeugen(L, T, stil, wunsch) {
   if (wunsch.kinder || stil.id === 'familie') { if (rest.w > 6) { el.push({ k: 'sand', x: L - 3.2, y: tt + 1, w: 2.5, h: 2.5, n: 'Sandkasten mit Deckel' }); add('Sandkasten mit Deckel', 250); } }
   // Gartenhaus
   if (['bauern', 'nutz'].includes(stil.id) && T > 9 && L > 8) { el.push({ k: 'haus', x: L - 3.5, y: T - 3.5, w: 3, h: 3, n: 'Gartenhaus' }); add('Gartenhaus (Genehmigung prüfen)', 2500); }
-  // Trend-Bausteine (Stil-Extras + Wünsche), automatisch auf freie Plätze gesetzt
-  const extras = new Set((stil.extras || []).concat(['pergola', 'kueche', 'feuer', 'sauna', 'badefass', 'regengarten', 'zisterne', 'pflanzwand', 'hund'].filter((k) => wunsch[k] === true)));
-  const hinter = ['rasen', 'kies', 'hecke'];
-  const frei = (x, y, w, h) => x >= 0.2 && y >= 0.2 && x + w <= L - 0.2 && y + h <= T - 0.5 && el.every((e) => e.w == null || hinter.includes(e.k) || x + w <= e.x - 0.3 || x >= e.x + e.w + 0.3 || y + h <= e.y - 0.3 || y >= e.y + e.h + 0.3);
-  const setze = (k, w, h, n, vonHinten) => { for (let y = vonHinten ? T - h - 0.6 : tt + 0.6; vonHinten ? y >= tt + 0.6 : y <= T - h - 0.6; y += vonHinten ? -0.4 : 0.4) for (let x = L - w - 0.4; x >= 0.3; x -= 0.4) if (frei(x, y, w, h)) { const e = { k, x, y, w, h, n }; el.push(e); return e; } return null; };
-  if (extras.has('pergola')) { el.push({ k: 'pergola', x: 0.3, y: 0.3, w: tw, h: tt, n: '' }); add(`Lamellen-Pergola ${(tw * tt).toFixed(0)} m² (Bauamt prüfen)`, tw * tt * 260); }
-  if (extras.has('kueche')) { el.push({ k: 'kueche', x: Math.max(0.4, tw - 2.9), y: 0.45, w: 2.6, h: 0.7, n: 'Outdoor-Küche' }); add('Outdoor-Küche mit Grill + Spüle (Wasser/Strom vom Fachbetrieb)', 3800); }
-  if (extras.has('feuer') && setze('feuer', 3.6, 3.6, 'Feuerstelle')) add('Feuerschale + Sitzkreis auf Kies (Abstand zu Haus/Hecke ≥ 5 m)', 1400);
-  if (extras.has('sauna') && setze('sauna', 2.4, 2.1, 'Fasssauna', true)) add('Fasssauna 2,4 m inkl. Ofen (Starkstrom, Bauamt prüfen)', 6500);
-  if (extras.has('badefass') && setze('badefass', 2, 2, 'Badefass', true)) add('Badefass / Hot Tub mit Holzofen', 3500);
-  if (extras.has('sauna') || extras.has('badefass')) { if (setze('dusche', 1.1, 1.1, 'Dusche', true)) add('Außendusche (Kaltwasser, frostsicher entleeren)', 450); }
-  if (extras.has('praerie')) { const flaeche = rest.w * rest.h * 0.45; let n = 0; [[0.55, 0.42], [0.4, 0.35], [0.3, 0.3]].forEach(([fw, fh]) => { if (setze('praerie', Math.max(2, rest.w * fw), Math.max(1.6, rest.h * fh), n++ ? '' : 'Präriebeet')) {} }); add(`Präriebeete (Gräser + Stauden, Splittmulch) ca. ${flaeche.toFixed(0)} m²`, flaeche * 38); }
-  if (extras.has('regengarten') && setze('regengarten', Math.min(4, rest.w * 0.35), Math.min(2.6, rest.h * 0.35), 'Regengarten')) add('Regengarten-Mulde (Fallrohr anschließen)', 700);
-  if (extras.has('zisterne') && setze('zisterne', 1.2, 1.2, 'Zisterne')) add('Zisterne 5 m³ mit Pumpe', 3200);
-  if (extras.has('pflanzwand')) { el.push({ k: 'pflanzwand', x: L * 0.15, y: T - 0.75, w: Math.min(6, L * 0.4), h: 0.3, n: 'Pflanzwand' }); add('Pflanzwand / Spalier am Zaun', Math.min(6, L * 0.4) * 160); }
-  if (extras.has('hund') && setze('sand', 2, 2, 'Buddelecke Hund')) add('Hunde-Buddelecke + Zaun 1,2 m dicht', 350 + L * 25);
-  // Bäume, die mit neuen Bausteinen kollidieren, später herausfiltern
   // Hecke / Sichtschutz hinten
-  el.push({ k: 'hecke', x: 0, y: T - 0.4, w: L, h: 0.4, n: stil.id === 'lounge' ? 'Sichtschutz' : (wunsch.kinder || wunsch.hund ? 'Hecke (ungiftig, kein Kirschlorbeer/Eibe)' : 'Hecke') }); add(`${stil.id === 'lounge' ? 'Sichtschutz' : 'Hecke'} ${L.toFixed(0)} m`, L * (stil.id === 'lounge' ? 90 : 30));
+  el.push({ k: 'hecke', x: 0, y: T - 0.4, w: L, h: 0.4, n: stil.id === 'lounge' ? 'Sichtschutz' : (wunsch.kinder ? 'Hecke (ungiftig)' : 'Hecke') }); add(`${stil.id === 'lounge' ? 'Sichtschutz' : 'Hecke'} ${L.toFixed(0)} m`, L * (stil.id === 'lounge' ? 90 : 30));
   // Bäume / Sträucher
   const baumArt = stil.id === 'nutz' || stil.id === 'bauern' ? 'obstbaum' : 'baum';
   const baeume = [[L - 1.8, T - 2.2, 1, 3.2, 8], [1.8, T - 3, 0.7, 2.4, 6]];
-  const baumFrei = (x, y, r) => el.every((e) => e.w == null || hinter.includes(e.k) || x + r < e.x || x - r > e.x + e.w || y + r < e.y || y - r > e.y + e.h);
-  if (!kl) baeume.forEach(([x, y, r, rm, j], i) => { if (i === 1 && L < 10) return; if (!baumFrei(x, y, rm * 0.6)) return; el.push({ k: baumArt, x, y, r, rMax: rm, jahre: j, n: baumArt === 'obstbaum' ? (i ? 'Birne' : 'Apfel') : stil.id === 'japan' ? 'Fächerahorn' : stil.id === 'medi' ? 'Olive (Kübel)' : 'Hausbaum' }); });
+  if (!kl) baeume.forEach(([x, y, r, rm, j], i) => { if (i === 1 && L < 10) return; el.push({ k: baumArt, x, y, r, rMax: rm, jahre: j, n: baumArt === 'obstbaum' ? (i ? 'Birne' : 'Apfel') : stil.id === 'japan' ? 'Fächerahorn' : stil.id === 'medi' ? 'Olive (Kübel)' : 'Hausbaum' }); });
   el.push({ k: 'strauch', x: L - 0.9, y: tt + 1.2, r: 0.35, rMax: 1.1, jahre: 3, n: stil.id === 'nutz' ? 'Johannisbeere' : 'Strauch' });
   add('Bäume & Sträucher', 450 + (kl ? 0 : 300));
   // Licht
-  if (['modern', 'lounge', 'medi'].includes(stil.id) || wunsch.licht || (stil.extras || []).includes('licht')) { el.push({ k: 'licht', x: wx + 0.5, y: tt + 1, n: 'Wegeleuchten IP44' }); add('Gartenlicht (Elektrofachkraft)', 900); }
+  if (['modern', 'lounge', 'medi'].includes(stil.id) || wunsch.licht) { el.push({ k: 'licht', x: wx + 0.5, y: tt + 1, n: 'Wegeleuchten IP44' }); add('Gartenlicht (Elektrofachkraft)', 900); }
   const summe = kosten.reduce((s, k) => s + k[1], 0);
   return { id: stil.id + '-' + belag, name: stil.n, stil: stil.id, belag, pflege: stil.pflege, text: stil.text, L, T, elemente: el, kosten, summe };
 }

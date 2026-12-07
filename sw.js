@@ -1,6 +1,6 @@
 /* Joum 4D Build – Service Worker: App läuft auch offline */
-const CACHE = 'j4d-v77';
-const DATEIEN = ['./', './index.html', './css/app.css', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './js/app.min.js',
+const CACHE = 'j4d-v79';
+const DATEIEN = ['./', './index.html', './css/app.css', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './js/app.min.js', './js/joum-apps.js', './js/marke.js', './icons/icon-512.png', './fonts/brand-marcellus-400.woff2', './fonts/brand-jost-300.woff2',
   './js/vendor/three-r187.min.js', './js/drei.js'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(DATEIEN)).then(() => self.skipWaiting())); });

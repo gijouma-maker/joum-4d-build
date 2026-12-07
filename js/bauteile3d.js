@@ -3,7 +3,8 @@
    weiche Schatten, Studio-Licht, Beschriftung mit Linie + Punkt (in der 3D-Szene → auch im Video),
    Montage Teil für Teil, Vorlesen, Zeitleiste, Export als Reel (Hochformat). Läuft komplett im Handy, ohne Server. */
 (function () {
-  let T = window.THREE;
+  const T = window.THREE;
+  if (!T) return;
 
   /* ---------- Oberflächen (prozedural, keine Downloads nötig) ---------- */
   function zufall(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
@@ -183,7 +184,7 @@
     Object.assign(sonne.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 30 }); scene.add(sonne);
     const boden = new T.Mesh(new T.PlaneGeometry(60, 60), new T.MeshStandardMaterial({ color: 0xdedbd4, roughness: 1 })); boden.rotation.x = -Math.PI / 2; boden.position.y = -0.2; boden.receiveShadow = true; scene.add(boden);
     const camera = new T.PerspectiveCamera(38, W / H, 0.05, 80);
-    const controls = new T.OrbitControls(camera, renderer.domElement); controls.scrollDurch = true; controls.enableDamping = true; controls.dampingFactor = 0.08; controls.target.set(0, 1.5, 0); controls.maxPolarAngle = Math.PI * 0.49; controls.minDistance = 2; controls.maxDistance = 16;
+    const controls = new T.OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.dampingFactor = 0.08; controls.target.set(0, 1.5, 0); controls.maxPolarAngle = Math.PI * 0.49; controls.minDistance = 2; controls.maxDistance = 16;
     const haus = hausBauen(); haus.teile.forEach((p) => scene.add(p.m));
     const labelObj = haus.labels.map((l) => { const g = beschriftung(l); scene.add(g); return g; });
     const st = { renderer, scene, camera, controls, haus, labelObj, zeit: 0, spielt: true, laeuft: true, kamera: true, labels: true, phaseVorher: -1, opt, box };
@@ -228,28 +229,27 @@
 
   /* ---------- Bildschirm ---------- */
   route('bauteile', () => {
-    nachRender(() => lade3D().then(() => {
-      T = window.THREE;
+    nachRender(() => {
       const box = document.getElementById('bt-buehne'); if (!box) return;
       const st = starten(box, {
         phase: (i) => { const u = document.getElementById('bt-text'); if (u) u.innerHTML = `<b>${i + 1}. ${PHASEN[i][0]}</b> – ${esc(PHASEN[i][1])}`; document.querySelectorAll('.bt-phase').forEach((b, j) => b.classList.toggle('an', j === i)); if (st && st.spielt && S.einstellungen.vorlesen !== false) sprich(PHASEN[i][1], true); },
         zeit: (a) => { const r = document.getElementById('bt-zeit'); if (r && document.activeElement !== r) r.value = Math.round(a * 1000); },
         ende: () => { const k = document.getElementById('bt-play'); if (k) k.textContent = '▶ Nochmal'; if (BT_AUFNAHME) BT_AUFNAHME.stop(); }
       });
-    }));
+    });
     return kopf('Bauteile erklärt', 'Holzständerhaus mit Dachstuhl · echtes 3D', '#/') + `<div class="inhalt bauteile">
       <div class="zeile wrap"><button class="chip an">Holzständerhaus + Dach</button><button class="chip" data-akt="btBald" data-n="Mauerwerk">Mauerwerk</button><button class="chip" data-akt="btBald" data-n="Trockenbau">Trockenbau</button><button class="chip" data-akt="btBald" data-n="Bad-Installation">Bad-Installation</button></div>
       <div class="bt-buehne" id="bt-buehne"></div>
       <p class="bt-text" id="bt-text"></p>
       <input type="range" id="bt-zeit" min="0" max="1000" value="0" data-ein="btZeit" data-sofort="1" aria-label="Zeitleiste">
-      <div class="zeile wrap"><button class="btn hell" id="bt-play" data-akt="btPlay">Pause</button><button class="btn" data-akt="btLabels">Beschriftung an/aus</button><button class="btn" data-akt="btReel">${ICON.film || '●'} Als Reel speichern</button></div>
+      <div class="zeile wrap"><button class="btn hell" id="bt-play" data-akt="btPlay">⏸ Pause</button><button class="btn" data-akt="btLabels">Beschriftung an/aus</button><button class="btn" data-akt="btReel">${ICON.film || '●'} Als Reel speichern</button></div>
       <div class="unter">Bauteil antippen</div>
       <div class="zeile wrap">${PHASEN.map((p, i) => `<button class="chip bt-phase" data-akt="btPhase" data-i="${i}">${i + 1}. ${esc(p[0])}</button>`).join('')}</div>
       <p class="klein grau">Maße wie im echten Holzrahmenbau: Ständer 6 × 12 cm im Raster 62,5 cm, Sparren 8 × 18 cm alle 80 cm, Dachneigung 40°. Mit dem Finger drehen und zoomen.</p>
     </div>`;
   });
   let BT_AUFNAHME = null;
-  AKT.btPlay = () => { const st = AKTIV; if (!st) return; if (st.zeit >= st.ENDE) { st.zeit = 0; st.kamera = true; } st.spielt = !st.spielt; const k = document.getElementById('bt-play'); if (k) k.textContent = st.spielt ? 'Pause' : '▶ Weiter'; };
+  AKT.btPlay = () => { const st = AKTIV; if (!st) return; if (st.zeit >= st.ENDE) { st.zeit = 0; st.kamera = true; } st.spielt = !st.spielt; const k = document.getElementById('bt-play'); if (k) k.textContent = st.spielt ? '⏸ Pause' : '▶ Weiter'; };
   AKT.btLabels = () => { if (AKTIV) AKTIV.labels = !AKTIV.labels; };
   AKT.btPhase = (d) => { if (!AKTIV) return; AKTIV.zuPhase(Number(d.i)); sprich(PHASEN[Number(d.i)][1], true); const k = document.getElementById('bt-play'); if (k) k.textContent = '▶ Weiter'; };
   AKT.btBald = (d) => info(d.n + ' in echtem 3D kommt als Nächstes – in derselben Qualität wie das Holzständerhaus.');

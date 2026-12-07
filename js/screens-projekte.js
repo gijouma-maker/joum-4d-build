@@ -75,9 +75,9 @@ route('start', () => {
       <a class="kachel" href="#/einkauf">${ICON.korb}<span>Einkauf${offen ? ' · ' + offen : ''}</span></a>
       <a class="kachel" href="#/rechner">${ICON.rechner}<span>Rechner</span></a>
       <a class="kachel" href="#/finanzen">${ICON.beleg}<span>Finanzen</span></a>
-      <a class="kachel" href="#/markt">${ICON.urkunde}<span>Profi${auftr ? ' · ' + auftr : ''}</span></a>
+      <a class="kachel" href="#/markt">${ICON.hand}<span>Profi${auftr ? ' · ' + auftr : ''}</span></a>
       <a class="kachel" href="#/tour">${ICON.film}<span>Kino-Tour</span></a>
-      <a class="kachel" href="#/bauteile">${ICON.wuerfel3d}<span>Bauteile 3D</span></a>
+      <a class="kachel" href="#/bauteile">${ICON.wuerfel}<span>Bauteile 3D</span></a>
     </div>
     ${S.projekte.length > 1 ? `<h3>Weitere Projekte</h3>${S.projekte.filter((x) => x !== p).slice(0, 5).map(projektZeile).join('')}` : ''}
   </div>`;
@@ -93,11 +93,11 @@ route('projekte', (_, q) => {
   const tabs = [['innen', 'Innen'], ['aussen', 'Haus außen'], ['garten', 'Garten']];
   let inhalt = '';
   if (tab === 'innen') {
-    inhalt = `<a class="karte los-einstieg" href="#/wohnung"><b>${sym('haus')}Ganze Wohnung planen</b><span class="klein">Alle Räume zu einem Grundriss zusammensetzen, verschieben, in 3D ansehen, als PDF für Handwerker.</span></a><p class="klein">Alle Räume mit Katalog, Sicherheitshinweisen und passenden Anleitungen.</p><div class="raster2">${RAEUME.filter((r) => r.bereich === 'innen').map((r) => `<a class="raum-kachel" href="#/raum/${r.id}"><b>${esc(r.name)}</b><span class="klein">${r.katalog.length} Elemente · ${r.projekte.length} Projekte</span></a>`).join('')}</div>`;
+    inhalt = `<p class="klein">Alle Räume mit Katalog, Sicherheitshinweisen und passenden Anleitungen.</p><div class="raster2">${RAEUME.filter((r) => r.bereich === 'innen').map((r) => `<a class="raum-kachel" href="#/raum/${r.id}"><b>${esc(r.name)}</b><span class="klein">${r.katalog.length} Elemente · ${r.projekte.length} Projekte</span></a>`).join('')}</div>`;
   } else {
     const ids = tab === 'aussen' ? ['fenster', 'haustuer', 'dach', 'dachfenster', 'fassade', 'regenrinne', 'vordach', 'carport', 'garagentor', 'balkon_abdichten'] : ['gartenplaner', 'hochbeet', 'terrasse', 'gartenweg', 'teich', 'zaun', 'gartenhaus', 'bewaesserung', 'gartenlicht'];
     const raumFuer = (id) => tab === 'garten' ? 'garten' : (['dach', 'dachfenster'].includes(id) ? 'dach' : ['carport', 'garagentor'].includes(id) ? 'garage' : id === 'balkon_abdichten' ? 'balkon' : 'fassade');
-    inhalt = (tab === 'aussen' ? `<a class="karte los-einstieg" href="#/haus"><b>${sym('haus')}Haus außen planen – in 3D</b><span class="klein">Dachform, Dachüberstand, Dach erneuern, Gauben, Solar, Carport, Garage, Vordach, Terrassendach, Wintergarten, Balkon, Anbau – mit Kosten & Bauamt-Check.</span></a><div class="raster2" style="margin-bottom:12px">${['balkon', 'garage'].map((id) => `<a class="raum-kachel" href="#/raum/${id}"><b>${raum(id).name}</b><span class="klein">Planer & Katalog</span></a>`).join('')}</div>` : '') +
+    inhalt = (tab === 'aussen' ? `<div class="raster2" style="margin-bottom:12px">${['balkon', 'garage'].map((id) => `<a class="raum-kachel" href="#/raum/${id}"><b>${raum(id).name}</b><span class="klein">Planer & Katalog</span></a>`).join('')}</div>` : '') +
       ids.map((id) => { const a = ANLEITUNGEN[id]; return `<div class="liste-zeile"><a href="${a.route || '#/anleitung/' + id}" style="flex:1"><b>${esc(a.t)}</b><span class="klein block">${a.dauer ? esc(a.dauer) + ' · ' : ''}${a.route ? '5 Vorschläge, Zeit-Regler' : 'Richtwert ' + euro(a.kosten[0]) + '–' + euro(a.kosten[1]) + ' je ' + a.einheit}</span></a>${werBadge(a.wer)}<button class="btn klein-btn" data-akt="neuesProjekt" data-raum="${raumFuer(id)}" data-anl="${id}">+ Projekt</button></div>`; }).join('');
   }
   return kopf('Projekte', 'Innen · Haus außen · Garten') + `<div class="inhalt">
@@ -112,7 +112,7 @@ route('projekte', (_, q) => {
 route('raum', (id) => {
   const r = raum(id);
   if (!r) return kopf('Nicht gefunden', '', '#/projekte');
-  if ((r.bereich === 'innen' || r.id === 'garage') && typeof studioSeite === 'function') return studioSeite(id, {});
+  if (r.bereich === 'innen' && typeof studioSeite === 'function') return studioSeite(id, {});
   const gruppen = [...new Set(r.katalog.map((k) => k[1]))];
   return kopf(r.name, 'Raum · Katalog & Projekte', '#/projekte') + `<div class="inhalt">
     <h3>Was möchtest du machen?</h3>
@@ -141,8 +141,6 @@ route('projekt', (id) => {
       ${a ? `<div class="klein">Richtwert selbst ${euro(a.kosten[0] * (p.menge || 1))} · Profi ${euro(a.kosten[1] * (p.menge || 1))}</div>` : ''}
       <div class="klein">Ausgaben bisher: ${euro(ausgaben)}</div></div></section>
     ${p.bereich === 'innen' && !(p.plan || []).length ? `<a class="karte los-einstieg" href="#/studio/${p.raum}?p=${p.id}"><b>Raum-Studio: Vorschläge in 8 Stilen</b><span class="klein">Grundriss-Ideen, Kosten, Material – direkt ändern, Foto/Skizze/Vorbild.</span></a>` : ''}
-    <a class="karte los-einstieg" href="#/frage-neu?p=${p.id}"><b>${sym('sprechblase')}Frage an Profi</b><span class="klein">Architekt, Statiker oder Handwerker – Fotos, Maße und Skizze hängen automatisch dran. Festpreis, Antwort in 48 h.</span></a>
-    ${typeof vorhabenFuer === 'function' && vorhabenFuer(p.anleitung) ? `<a class="karte los-einstieg" href="#/bauamt?v=${vorhabenFuer(p.anleitung).id}"><b>Bauamt: Brauche ich eine Genehmigung?</b><span class="klein">Ersteinschätzung für dein Bundesland + fertige Anfrage ans Bauamt.</span></a>` : ''}
     ${wasJetztKarte(p)}
     <label class="feld">Projektname<input value="${esc(p.name)}" data-ein="projektFeld" data-id="${p.id}" data-feld="name"></label>
     ${a ? `<label class="feld">Menge (${a.einheit})<input inputmode="decimal" value="${zahl(p.menge)}" data-ein="projektFeld" data-id="${p.id}" data-feld="menge" data-zahl="1"></label>` : ''}
@@ -155,7 +153,7 @@ route('projekt', (id) => {
       <a class="kachel" href="#/tour">${ICON.kamera}<span>Kino-Tour</span></a>
       ${a ? `<a class="kachel" href="#/anleitung/${p.anleitung}?p=${p.id}">${ICON.liste}<span>Anleitung</span></a>` : ''}
       ${a ? `<button class="kachel" data-akt="materialInListe" data-id="${p.id}">${ICON.korb}<span>Material</span></button>` : ''}
-      <a class="kachel" href="#/markt?p=${p.id}">${ICON.urkunde}<span>${auftrag ? 'Auftrag' : 'Profi anfragen'}</span></a>
+      <a class="kachel" href="#/markt?p=${p.id}">${ICON.hand}<span>${auftrag ? 'Auftrag' : 'Profi anfragen'}</span></a>
       <a class="kachel" href="#/installation?raum=${p.raum}">${ICON.tropfen}<span>Wasser & Elektro</span></a>
       <a class="kachel" href="#/finanzen?p=${p.id}">${ICON.beleg}<span>Quittung</span></a>
     </div>

@@ -99,7 +99,7 @@ function losSchritt1(p) {
     <a class="los-karte" href="#/fotomessen/${p.id}?z=los">${ICON.kamera}<b>Raum fotografieren</b><span>Foto mit Zollstock an der Wand – die App misst daraus Breite, Tiefe und Höhe.</span></a>
     <a class="los-karte" href="#/skizze/${p.id}">${ICON.stift || ICON.wuerfel}<b>Skizze zeichnen</b><span>Mit dem Finger auf Kästchenpapier zeichnen – direkt in der App.</span></a>
     <a class="los-karte" href="#/skizze3d/${p.id}">${ICON.wuerfel3d || ICON.wuerfel}<b>3D-Modell begehen</b><span>${p.skizzeLinien && p.skizzeLinien.length ? 'Aus deiner Skizze' : 'Aus den Raummaßen'}: durchlaufen, Wände, Boden, Möbel selbst gestalten.</span></a>
-    ${dateiKnopf('Skizze oder Grundriss hochladen (Foto, Screenshot, PDF)', 'losSkizzeFoto', { id: p.id }, { icon: ICON.kamera, klasse: 'los-karte-knopf', accept: 'image/*,application/pdf,.pdf' })}
+    ${dateiKnopf('Skizze auf Papier fotografieren', 'losSkizzeFoto', { id: p.id }, { icon: ICON.kamera, klasse: 'los-karte-knopf' })}
     ${dateiKnopf('Vorbild-Bild hochladen („So eins will ich“)', 'losVorbild', { id: p.id }, { icon: ICON.bild || ICON.kamera, klasse: 'los-karte-knopf' })}
     <a class="los-karte" href="#/loslegen/${p.id}?s=2">${ICON.rechner}<b>Maße eintippen</b><span>Du kennst die Maße schon? Dann direkt weiter.</span></a>
   </div>
@@ -107,7 +107,7 @@ function losSchritt1(p) {
   ${ANLEITUNGEN[p.anleitung] ? `<a class="btn voll" href="#/projekt/${p.id}">Überspringen – direkt zur Anleitung</a>` : ''}`;
 }
 EIN.losVorbild = (v, d, el) => { const f = el.files && el.files[0]; if (!f) return; bildVerkleinern(f, 1000, (url) => { aendern(() => { projekt(d.id).vorbild = url; }, 'Vorbild gespeichert'); toast('Vorbild gespeichert'); geh('#/loslegen/' + d.id + '?s=2'); }); };
-EIN.losSkizzeFoto = (v, d, el) => { const f = el.files && el.files[0]; if (!f) return; if (typeof grErkennen === 'function') { geh('#/grundriss'); setTimeout(() => EIN.grDatei(v, d, el), 60); return; } bildVerkleinern(f, 1200, (url) => { aendern(() => { projekt(d.id).skizze = url; }, 'Skizze gespeichert'); toast('Skizze gespeichert'); geh('#/loslegen/' + d.id + '?s=2'); }); };
+EIN.losSkizzeFoto = (v, d, el) => { const f = el.files && el.files[0]; if (!f) return; bildVerkleinern(f, 1200, (url) => { aendern(() => { projekt(d.id).skizze = url; }, 'Skizze gespeichert'); toast('Skizze gespeichert'); geh('#/loslegen/' + d.id + '?s=2'); }); };
 
 /* ---------- 2 Maße ---------- */
 function raumSVG(p, plan, opt) {
@@ -300,7 +300,7 @@ function losSchritt4(p, L) {
   const st = STILE.find((x) => x.id === p.stil);
   const alleOk = vs[0] && vs[0].fehlt === 0;
   const kopfzeile = alleOk ? `<div class="hinweis gruen">✓ Dein Wunsch ist machbar in ${zahl(p.breite / 100)} × ${zahl(p.tiefe / 100)} m.</div>`
-    : `<div class="hinweis">${sym('warn')} Nicht alles passt in ${zahl(p.breite / 100)} × ${zahl(p.tiefe / 100)} m${p.fensterPos ? ' mit dem Fenster an der ' + WAND_NAME[p.fensterPos.wand] : ''}. Ich habe dir passende Alternativen gemacht.</div>`;
+    : `<div class="hinweis">⚠ Nicht alles passt in ${zahl(p.breite / 100)} × ${zahl(p.tiefe / 100)} m${p.fensterPos ? ' mit dem Fenster an der ' + WAND_NAME[p.fensterPos.wand] : ''}. Ich habe dir passende Alternativen gemacht.</div>`;
   return `${kopfzeile}${st ? `<p class="klein">Stil: <b>${esc(st.name)}</b> – ${esc(st.text)}</p>` : ''}
   ${vs.map((v, i) => `<section class="karte los-variante ${v.empfohlen ? 'empfohlen' : ''}">
     <div class="zeile"><h3 style="flex:1">${esc(v.titel)}</h3>${v.empfohlen ? '<span class="badge gruen">Empfehlung</span>' : ''}</div>
@@ -308,7 +308,7 @@ function losSchritt4(p, L) {
     ${raumSVG(p, v.plan)}
     <ul class="los-pruef">${v.ergebnis.map((x) => x.ok
       ? `<li class="${x.ersatz || x.verschoben || x.neu ? 'gelb' : 'ok'}">${x.neu ? '＋' : x.ersatz ? '↺' : '✓'} <b>${esc(x.el ? x.el.n : x.n)}</b>${x.ersatz ? ` statt ${esc(x.ersatz)} – ${esc(x.grundErsatz)}` : ''}${x.verschoben ? ` – nicht vors Fenster (${esc(x.verschoben)}), sondern ${p.fensterPos && wandVon(x.el) === p.fensterPos.wand ? 'daneben' : 'an die ' + (WAND_NAME[wandVon(x.el)] || 'Raummitte')}` : ''}${x.neu ? ' – ' + esc(x.grundNeu) : ''}</li>`
-      : `<li class="nein">✗ <b>${esc(x.n)}</b> passt nicht: ${esc(x.grund)}${x.tipp ? `<div class="klein gelb">${sym('birne')} ${esc(x.tipp)}</div>` : ''}</li>`).join('')}</ul>
+      : `<li class="nein">✗ <b>${esc(x.n)}</b> passt nicht: ${esc(x.grund)}${x.tipp ? `<div class="klein gelb">💡 ${esc(x.tipp)}</div>` : ''}</li>`).join('')}</ul>
     <div class="los-kosten">
       <div class="zeile"><span style="flex:1">Möbel & Ausstattung</span><b>ca. ${euro(Math.round(v.kosten.wert / 10) * 10)}</b></div>
       <div class="klein grau">Spanne ${euro(v.kosten.min)} – ${euro(v.kosten.max)}</div>
@@ -344,18 +344,17 @@ const SK = { striche: [], modus: 'linie' };
 route('skizze', (id) => {
   const p = projekt(id);
   if (!p) return kopf('Kein Projekt', '', '#/projekte');
-  if (SK.pid !== id) { SK.pid = id; SK.striche = (p.skizzeLinien || []).map((l) => [[l[0], l[1]], [l[2], l[3]]]); SK.masse = {}; (p.skizzeLinien || []).forEach((l, i) => { if (l[4]) SK.masse[i] = l[4]; }); SK.sel = null; SK.zoom = 1; SK.tx = SK.ty = 0; }
+  if (SK.pid !== id) { SK.pid = id; SK.striche = (p.skizzeLinien || []).map((l) => [[l[0], l[1]], [l[2], l[3]]]); SK.masse = {}; (p.skizzeLinien || []).forEach((l, i) => { if (l[4]) SK.masse[i] = l[4]; }); SK.sel = null; }
   nachRender(() => skizzeStarten(p));
   return kopf('Skizze zeichnen', p.name, '#/studio/' + p.raum + '?p=' + p.id) + `<div class="inhalt">
-    <p class="klein">Zeichne den Grundriss mit dem Finger. „Gerade Linie“ zieht saubere Wände – wie in SketchUp rasten die Enden an anderen Endpunkten (grüner Punkt) und auf Linien (blau) ein, gestrichelte Hilfslinien zeigen Fluchten. Orange Punkte = noch offene Enden. Ist der Raum geschlossen, wird er blau gefüllt. Danach „Messen“: Wand antippen, mit dem Bluetooth-Laser messen – das Maß steht sofort an der Wand.</p>
-    <div class="zeile wrap"><button class="chip ${SK.modus === 'linie' ? 'an' : ''}" data-akt="skModus" data-m="linie">Gerade Linie</button><button class="chip ${SK.modus === 'loeschen' ? 'an' : ''}" data-akt="skModus" data-m="loeschen">Wand löschen</button><button class="chip ${SK.modus === 'frei' ? 'an' : ''}" data-akt="skModus" data-m="frei">Freihand</button><button class="chip ${SK.modus === 'messen' ? 'an' : ''}" data-akt="skMessen">${sym('lineal')}Messen</button><button class="chip" data-akt="skZurueck">↶ Rückgängig</button><button class="chip" data-akt="skLeeren">Alles löschen</button></div>
-    <div class="sk-rahmen" id="sk-rahmen"><canvas id="skizze-flaeche" class="skizze-flaeche ${SK.modus === 'messen' ? 'scrollen' : ''}" width="900" height="900"></canvas>
-      <div class="sk-zoom"><button data-akt="skZoom" data-z="1.6" aria-label="Vergrößern">＋</button><button data-akt="skZoom" data-z="0.625" aria-label="Verkleinern">−</button><button data-akt="skZoom" data-z="0" aria-label="Ganzer Plan">Ganz</button></div></div>
-    <p class="klein grau" style="text-align:center;margin-top:-4px">${SK.modus === 'messen' ? 'Wand antippen zum Messen · Wischen scrollt die Seite' : 'Mit einem Finger zeichnen · mit zwei Fingern zoomen und verschieben · zum Scrollen neben der Fläche wischen'}</p>
+    <p class="klein">Zeichne den Grundriss mit dem Finger. „Gerade Linie“ zieht saubere Wände – wie in SketchUp rasten die Enden an anderen Endpunkten (grüner Punkt) und auf Linien (blau) ein, gestrichelte Hilfslinien zeigen Fluchten. Orange Punkte = noch offene Enden. Ist der Raum geschlossen, wird er blau gefüllt. Danach „📏 Messen“: Wand antippen, mit dem Bluetooth-Laser messen – das Maß steht sofort an der Wand.</p>
+    <div class="zeile wrap"><button class="chip ${SK.modus === 'linie' ? 'an' : ''}" data-akt="skModus" data-m="linie">Gerade Linie</button><button class="chip ${SK.modus === 'frei' ? 'an' : ''}" data-akt="skModus" data-m="frei">Freihand</button><button class="chip ${SK.modus === 'messen' ? 'an' : ''}" data-akt="skMessen">📏 Messen</button><button class="chip" data-akt="skZurueck">↶ Rückgängig</button><button class="chip" data-akt="skLeeren">Alles löschen</button></div>
+    <canvas id="skizze-flaeche" class="skizze-flaeche ${SK.modus === 'messen' ? 'scrollen' : ''}" width="900" height="900"></canvas>
+    <p class="klein grau" style="text-align:center;margin-top:-4px">${SK.modus === 'messen' ? 'Wand antippen zum Messen · Wischen scrollt die Seite' : 'Auf der Fläche wird gezeichnet – zum Scrollen neben der Fläche oder auf den Text wischen'}</p>
     <div class="sk-mess ${SK.modus === 'messen' ? '' : 'aus'}">
       <p class="klein" id="sk-info">${skInfoText()}</p>
       <div class="zeile"><label class="feld" style="flex:1">Länge der gewählten Wand (cm)<input id="sk-mass" inputmode="numeric" data-ein="skMass" placeholder="z. B. 342"></label>
-      <button class="btn hell" data-akt="laserVerbinden">${sym('lineal')}${LASER.geraet ? 'Laser verbunden' : 'Laser verbinden'}</button></div>
+      <button class="btn hell" data-akt="laserVerbinden">📏 ${LASER.geraet ? 'Laser verbunden' : 'Laser verbinden'}</button></div>
       <button class="btn voll" data-akt="skMasseUebernehmen" data-id="${p.id}">Maße übernehmen</button>
     </div>
     <button class="btn voll" data-akt="sk3D" data-id="${p.id}">${ICON.wuerfel3d || ''} 3D-Modell: durchlaufen & gestalten</button>
@@ -363,69 +362,52 @@ route('skizze', (id) => {
   </div>`;
 });
 function skizzeMalen(cv) {
-  const zf = 1 / Math.max(1, Math.min(2.5, SK.zoom || 1)); // beim Zoomen Striche/Schrift nicht mitwachsen lassen
   const c = cv.getContext('2d'), W = cv.width, R = W / 18;
   c.fillStyle = '#fff'; c.fillRect(0, 0, W, cv.height);
-  const pH = projekt(SK.pid), HB = pH && pH.skizzeHinter; if (HB) { if (!SK.hbild || SK.hbild.src !== HB.url) { SK.hbild = new Image(); SK.hbild.onload = () => skizzeMalen(cv); SK.hbild.src = HB.url; } if (SK.hbild.complete && SK.hbild.naturalWidth) { c.globalAlpha = 0.45; c.drawImage(SK.hbild, HB.x, HB.y, HB.w, HB.h); c.globalAlpha = 1; } }
-  c.strokeStyle = '#dfe6ee'; c.lineWidth = 1 * zf;
+  c.strokeStyle = '#dfe6ee'; c.lineWidth = 1;
   for (let i = 0; i <= 18; i++) { c.beginPath(); c.moveTo(i * R, 0); c.lineTo(i * R, cv.height); c.stroke(); c.beginPath(); c.moveTo(0, i * R); c.lineTo(W, i * R); c.stroke(); }
   const LL = skLinien().map(({ s }) => [s[0][0], s[0][1], s[1][0], s[1][1]]);
   const kpx = skMassstab(skLinien().map(({ i, s }) => [s[0][0], s[0][1], s[1][0], s[1][1], (SK.masse || {})[i] || 0]), 50) / 100;
-  skSchleifen(LL).forEach((poly, rn, alleR) => { c.fillStyle = 'rgba(47,111,208,.12)'; c.beginPath(); poly.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); const [mx, my] = skMitte(poly); c.font = `bold ${Math.round(28 * zf)}px system-ui,sans-serif`; c.fillStyle = '#2f6fd0'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText((alleR.length > 1 ? (rn + 1) + ' · ' : '') + zahl(Math.round(skFlaeche(poly) * kpx * kpx * 10) / 10) + ' m²', mx, my); });
-  c.strokeStyle = '#111'; c.lineWidth = 6 * zf; c.lineCap = 'round'; c.lineJoin = 'round';
+  skSchleifen(LL).forEach((poly, rn, alleR) => { c.fillStyle = 'rgba(47,111,208,.12)'; c.beginPath(); poly.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); const [mx, my] = skMitte(poly); c.font = 'bold 28px system-ui,sans-serif'; c.fillStyle = '#2f6fd0'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText((alleR.length > 1 ? (rn + 1) + ' · ' : '') + zahl(Math.round(skFlaeche(poly) * kpx * kpx * 10) / 10) + ' m²', mx, my); });
+  c.strokeStyle = '#111'; c.lineWidth = 6; c.lineCap = 'round'; c.lineJoin = 'round';
   SK.striche.forEach((s, i) => { c.strokeStyle = SK.modus === 'messen' && SK.sel === i ? '#f28c28' : '#111'; c.beginPath(); s.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); });
   /* Endpunkte: offen (orange) / verbunden (dunkel) – wie SketchUp-Konturen */
   const grad = {}; LL.forEach((l) => [[l[0], l[1]], [l[2], l[3]]].forEach(([x, y]) => { const k = Math.round(x) + ',' + Math.round(y); grad[k] = (grad[k] || 0) + 1; }));
-  Object.entries(grad).forEach(([k, n]) => { const [x, y] = k.split(',').map(Number); c.fillStyle = n > 1 ? '#111' : '#f28c28'; c.beginPath(); c.arc(x, y, (n > 1 ? 7 : 10) * zf, 0, 7); c.fill(); });
-  if (SK.hilf) SK.hilf.forEach(([a, b]) => { c.save(); c.setLineDash([10, 8]); c.strokeStyle = '#2f6fd0'; c.lineWidth = 2 * zf; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore(); });
-  if (SK.fang) { const [x, y] = SK.fang.pt; c.lineWidth = 4 * zf; c.strokeStyle = SK.fang.art === 'ende' ? '#1f9d55' : '#2f6fd0'; c.fillStyle = 'rgba(255,255,255,.7)'; c.beginPath(); if (SK.fang.art === 'ende') c.arc(x, y, 16 * zf, 0, 7); else c.rect(x - 12, y - 12, 24, 24); c.fill(); c.stroke(); }
+  Object.entries(grad).forEach(([k, n]) => { const [x, y] = k.split(',').map(Number); c.fillStyle = n > 1 ? '#111' : '#f28c28'; c.beginPath(); c.arc(x, y, n > 1 ? 7 : 10, 0, 7); c.fill(); });
+  if (SK.hilf) SK.hilf.forEach(([a, b]) => { c.save(); c.setLineDash([10, 8]); c.strokeStyle = '#2f6fd0'; c.lineWidth = 2; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore(); });
+  if (SK.fang) { const [x, y] = SK.fang.pt; c.lineWidth = 4; c.strokeStyle = SK.fang.art === 'ende' ? '#1f9d55' : '#2f6fd0'; c.fillStyle = 'rgba(255,255,255,.7)'; c.beginPath(); if (SK.fang.art === 'ende') c.arc(x, y, 16, 0, 7); else c.rect(x - 12, y - 12, 24, 24); c.fill(); c.stroke(); }
   const M = SK.masse || {};
   if (typeof skLinien === 'function') skLinien().forEach(({ i, s }) => {
     if (!M[i] && SK.modus !== 'messen') return;
     const mx = (s[0][0] + s[1][0]) / 2, my = (s[0][1] + s[1][1]) / 2, waag = Math.abs(s[1][1] - s[0][1]) < Math.abs(s[1][0] - s[0][0]);
     const t = M[i] ? zahl(M[i] / 100) + ' m' : '?';
-    c.font = `bold ${Math.round(30 * zf)}px system-ui,sans-serif`; const w = c.measureText(t).width + 18, x = mx + (waag ? 0 : 34), y = my + (waag ? -30 : 0);
+    c.font = 'bold 30px system-ui,sans-serif'; const w = c.measureText(t).width + 18, x = mx + (waag ? 0 : 34), y = my + (waag ? -30 : 0);
     c.fillStyle = M[i] ? '#0f5132' : (SK.sel === i ? '#f28c28' : '#8a96a3'); c.fillRect(x - w / 2, y - 20, w, 40);
     c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, x, y + 1);
   });
 }
 function skizzeStarten() {
   const cv = document.getElementById('skizze-flaeche'); if (!cv) return;
-  const hinter = !!(projekt(SK.pid) || {}).skizzeHinter, raster = () => (hinter ? 5 : cv.width / 18) / Math.max(1, Math.floor(SK.zoom || 1)), einrasten = (v) => Math.round(v / raster()) * raster(); // über hochgeladenem Plan fein (5 statt 50), sonst Kästchen
+  const R = cv.width / 18, einrasten = (v) => Math.round(v / R) * R;
   const pos = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
   let aktiv = null;
   skizzeMalen(cv);
-  LASER.ziel = (m) => { if (SK.modus !== 'messen') AKT.skMessen(); if (SK.sel == null) { toast('Erst eine Wand antippen'); return; } skMassSetzen(SK.sel, m * 100); toast(zahl(m) + ' m an die Wand geschrieben'); };
-  // Zwei Finger = zoomen/verschieben (Zeichnen wird dann abgebrochen)
-  const finger = new Map(); let pinch = null; skTransform();
-  const rahmenPos = (e) => { const r = document.getElementById('sk-rahmen').getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  cv.addEventListener('pointerdown', (e) => { finger.set(e.pointerId, rahmenPos(e)); if (finger.size === 2) { if (aktiv) { SK.striche.pop(); aktiv = null; skizzeMalen(cv); } const [a, b] = [...finger.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], z: SK.zoom || 1, tx: SK.tx || 0, ty: SK.ty || 0 }; } }, true);
-  cv.addEventListener('pointermove', (e) => { if (!finger.has(e.pointerId)) return; finger.set(e.pointerId, rahmenPos(e)); if (!pinch || finger.size < 2) return; e.stopImmediatePropagation(); const [a, b] = [...finger.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], z = Math.max(1, Math.min(6, pinch.z * d / pinch.d)), px = (pinch.c[0] - pinch.tx) / pinch.z, py = (pinch.c[1] - pinch.ty) / pinch.z; SK.zoom = z; SK.tx = c[0] - px * z; SK.ty = c[1] - py * z; skTransform(); }, true);
-  const losl = (e) => { finger.delete(e.pointerId); if (finger.size < 2) pinch = null; };
-  cv.addEventListener('pointerup', losl, true); cv.addEventListener('pointercancel', losl, true);
-  cv.addEventListener('pointerdown', (e) => { e.preventDefault(); if (pinch || finger.size > 1) return;
-    if (SK.modus === 'loeschen') { const [x, y] = pos(e), i = skNaechste(x, y); if (i != null) { SK.striche.splice(i, 1); const M = {}; Object.keys(SK.masse || {}).forEach((k) => { k = +k; if (k < i) M[k] = SK.masse[k]; else if (k > i) M[k - 1] = SK.masse[k]; }); SK.masse = M; skizzeMalen(cv); skAutoSpeichern(); } return; }
+  LASER.ziel = (m) => { if (SK.modus !== 'messen') AKT.skMessen(); if (SK.sel == null) { toast('Erst eine Wand antippen'); return; } skMassSetzen(SK.sel, m * 100); toast('📏 ' + zahl(m) + ' m an die Wand geschrieben'); };
+  cv.addEventListener('pointerdown', (e) => { e.preventDefault();
     if (SK.modus === 'messen') { const [x, y] = pos(e), i = skNaechste(x, y); if (i != null) { SK.sel = i; skizzeMalen(cv); const f = document.getElementById('sk-mass'); if (f) f.value = (SK.masse || {})[i] || ''; const z = document.getElementById('sk-info'); if (z) z.textContent = skInfoText(); } return; }
     cv.setPointerCapture(e.pointerId); let pt = pos(e); if (SK.modus === 'linie') { const f = skFang(pt, -1); pt = f ? f.pt : pt.map(einrasten); SK.fang = f; } aktiv = [pt]; if (SK.modus === 'linie') aktiv.push(pt.slice()); SK.striche.push(aktiv); skizzeMalen(cv); });
   cv.addEventListener('pointermove', (e) => {
-    if (!aktiv || pinch) return; let pt = pos(e);
+    if (!aktiv) return; let pt = pos(e);
     if (SK.modus === 'linie') { const a = aktiv[0], f = skFang(pt, SK.striche.length - 1); SK.fang = f; SK.hilf = null;
       if (f) pt = f.pt; else { pt = pt.map(einrasten); if (Math.abs(pt[0] - a[0]) > Math.abs(pt[1] - a[1]) * 2) pt[1] = a[1]; else if (Math.abs(pt[1] - a[1]) > Math.abs(pt[0] - a[0]) * 2) pt[0] = a[0];
         /* Fluchten zu anderen Endpunkten (gestrichelt) */
-        const h = []; skLinien().forEach(({ i, s: l }) => { if (i === SK.striche.length - 1) return; l.forEach((q) => { if (Math.abs(q[0] - pt[0]) < 16 / (SK.zoom || 1) && !h.some((x) => x[2] === 'x')) { pt[0] = q[0]; h.push([q, pt, 'x']); } if (Math.abs(q[1] - pt[1]) < 16 / (SK.zoom || 1) && !h.some((x) => x[2] === 'y')) { pt[1] = q[1]; h.push([q, pt, 'y']); } }); }); SK.hilf = h.length ? h : null; }
+        const h = []; skLinien().forEach(({ i, s: l }) => { if (i === SK.striche.length - 1) return; l.forEach((q) => { if (Math.abs(q[0] - pt[0]) < 16 && !h.some((x) => x[2] === 'x')) { pt[0] = q[0]; h.push([q, pt, 'x']); } if (Math.abs(q[1] - pt[1]) < 16 && !h.some((x) => x[2] === 'y')) { pt[1] = q[1]; h.push([q, pt, 'y']); } }); }); SK.hilf = h.length ? h : null; }
       aktiv[1] = pt; } else aktiv.push(pt);
     skizzeMalen(cv);
   });
   const ende = () => { if (aktiv && SK.modus === 'linie') { const vor = SK.raeume || 0; if (aktiv.length === 2 && Math.hypot(aktiv[1][0] - aktiv[0][0], aktiv[1][1] - aktiv[0][1]) < 8) SK.striche.pop(); const n = skSchleifen(skLinien().map(({ s }) => [s[0][0], s[0][1], s[1][0], s[1][1]])).length; if (n > vor) { toast('Raum geschlossen ✓ – Boden und Decke werden in 3D genau in dieser Form gebaut'); try { navigator.vibrate && navigator.vibrate(30); } catch (e) {} } SK.raeume = n; } aktiv = null; SK.fang = null; SK.hilf = null; skizzeMalen(cv); };
-  cv.addEventListener('pointerup', (e) => { const war = !!aktiv; ende(e); aktiv = null; if (war) skAutoSpeichern(); }); cv.addEventListener('pointercancel', (e) => { ende(e); aktiv = null; });
+  cv.addEventListener('pointerup', ende); cv.addEventListener('pointercancel', ende);
 }
-// Zoom: Canvas im Rahmen skalieren/verschieben (Koordinaten bleiben gleich, pos() rechnet über getBoundingClientRect)
-function skTransform() { const cv = document.getElementById('skizze-flaeche'), fr = document.getElementById('sk-rahmen'); if (!cv || !fr) return; const W = fr.clientWidth, z = SK.zoom = Math.max(1, Math.min(6, SK.zoom || 1));
-  SK.tx = Math.min(0, Math.max(W - W * z, SK.tx || 0)); SK.ty = Math.min(0, Math.max(W - W * z, SK.ty || 0)); cv.style.transformOrigin = '0 0'; cv.style.transform = z === 1 ? '' : `translate(${SK.tx}px, ${SK.ty}px) scale(${z})`; clearTimeout(SK.zt); SK.zt = setTimeout(() => skizzeMalen(cv), 60); }
-AKT.skZoom = (dd) => { const fr = document.getElementById('sk-rahmen'); if (!fr) return; const W = fr.clientWidth, alt = SK.zoom || 1, f = +dd.z;
-  if (!f) { SK.zoom = 1; SK.tx = SK.ty = 0; } else { const z = Math.max(1, Math.min(6, alt * f)), px = (W / 2 - (SK.tx || 0)) / alt, py = (W / 2 - (SK.ty || 0)) / alt; SK.zoom = z; SK.tx = W / 2 - px * z; SK.ty = W / 2 - py * z; } skTransform(); };
-// Jede Änderung sofort speichern (vorher erst bei „Speichern“ – Striche gingen verloren)
-function skAutoSpeichern() { const p = projekt(SK.pid); if (!p) return; p.skizzeLinien = skLinienDaten(); speichern(); }
 AKT.skModus = (d) => { SK.modus = d.m; render(); };
 AKT.skZurueck = () => { if (SK.masse) delete SK.masse[SK.striche.length - 1]; SK.striche.pop(); const cv = document.getElementById('skizze-flaeche'); if (cv) skizzeMalen(cv); };
 AKT.skLeeren = () => { SK.striche = []; SK.masse = {}; SK.sel = null; const cv = document.getElementById('skizze-flaeche'); if (cv) skizzeMalen(cv); };
@@ -441,9 +423,9 @@ function skLinienDaten() { const M = SK.masse || {}; return skLinien().map(({ i,
 /* SketchUp-artiges Einrasten: zuerst Endpunkte, dann auf einer Linie */
 function skFang(pt, ausser) {
   let best = null; const L = skLinien().filter(({ i }) => i !== ausser);
-  L.forEach(({ s }) => s.forEach((q) => { const d = Math.hypot(q[0] - pt[0], q[1] - pt[1]); if (d < 40 / (SK.zoom || 1) && (!best || d < best.d)) best = { d, pt: q.slice(), art: 'ende' }; }));
+  L.forEach(({ s }) => s.forEach((q) => { const d = Math.hypot(q[0] - pt[0], q[1] - pt[1]); if (d < 40 && (!best || d < best.d)) best = { d, pt: q.slice(), art: 'ende' }; }));
   if (best) return best;
-  L.forEach(({ s }) => { const [[ax, ay], [bx, by]] = s, dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((pt[0] - ax) * dx + (pt[1] - ay) * dy) / (dx * dx + dy * dy))), qx = ax + t * dx, qy = ay + t * dy, d = Math.hypot(qx - pt[0], qy - pt[1]); if (d < 24 / (SK.zoom || 1) && (!best || d < best.d)) best = { d, pt: [Math.round(qx * 10) / 10, Math.round(qy * 10) / 10], art: 'linie' }; });
+  L.forEach(({ s }) => { const [[ax, ay], [bx, by]] = s, dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((pt[0] - ax) * dx + (pt[1] - ay) * dy) / (dx * dx + dy * dy))), qx = ax + t * dx, qy = ay + t * dy, d = Math.hypot(qx - pt[0], qy - pt[1]); if (d < 24 && (!best || d < best.d)) best = { d, pt: [Math.round(qx), Math.round(qy)], art: 'linie' }; });
   return best;
 }
 AKT.sk3D = (d) => {

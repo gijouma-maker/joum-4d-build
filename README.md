@@ -1,8 +1,13 @@
-# Joum 4D Build – Plan. Bau. Fertig.
+# Joum 4D Build – Planen. Bauen. Wohnen.
 
 Heimwerker- und Renovierungs-App für **Innen, Haus außen und Garten**. „4D“ = 3D + Zeit (Bauablauf Schritt für Schritt, im Garten Wachstum über Jahre und Jahreszeiten).
 
-Untertitel je Sprache: DE „Plan. Bau. Fertig.“ · EN „Plan. Build. Done.“ · NL „Plan. Bouw. Klaar.“
+Untertitel je Sprache: DE „Planen. Bauen. Wohnen.“ · EN „Plan. Build. Live.“ · NL „Plannen. Bouwen. Wonen.“
+
+> **Stand 07.12.2026:** Die laufenden Dateien (`index.html`, `js/app.min.js`, `js/*.js`, `css/`, `icons/`, `fonts/`) entsprechen der Live-Version.
+> Neu: Logo „J4D“ und Schriftzug „JOUM 4D · PLANEN · BAUEN · WOHNEN“ (`js/marke.js`, Schriften in `fonts/`), Joum-Apps-Umschalter (`js/joum-apps.js`).
+> **Eigene KI:** Läuft die App auf dem eigenen Joum-Server (derselbe wie JoumHome/WN, siehe Repo `joumhome-test/server`), nutzt sie dessen KI über `/api/j4d/raum-ideen` und `/api/j4d/grundriss`. Keine Kosten pro Anfrage.
+> Hinweis: `app.min.js` ist neuer als einige Quelldateien hier; vor einem neuen `node build.js` erst abgleichen.
 
 ## Starten
 
