@@ -12,7 +12,6 @@ function sprachWahl() {
   const E = S.einstellungen;
   return `<div class="sprach-wahl kopf-knoepfe">
     <button class="icon-btn hilfe-btn ${E.blasenAus ? '' : 'an'}" data-akt="fnHinweise" aria-label="Hilfe-Hinweise an/aus">?</button>
-    <button class="icon-btn" data-akt="fnStimme" aria-label="Sprachhilfe">${SVG_LAUT}</button>
     <select class="sprach-sel" data-ein="fnSprache" aria-label="Sprache" data-notr>${SPRACHEN.map(([c, n]) => `<option value="${c}" ${c === spr() ? 'selected' : ''}>${n}</option>`).join('')}</select>
     <button class="func-btn" data-akt="funktionen" aria-label="Funktionen">${SVG_FUNK}<span>Funktionen</span></button>
     <a class="icon-btn" href="#/anmelden" aria-label="Mein Profil">${SVG_PROFIL}</a>
