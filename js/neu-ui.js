@@ -141,7 +141,8 @@ route('start', () => {
       <a class="nu-gross" href="#/projekte"><b>Meine Projekte</b><span>${eigene.length ? eigene.length + ' gespeichert' : 'Noch keins – starte links'}</span></a></div>
     ${eigene.length ? `<h3 class="nu-h">Weitermachen</h3><div class="nu-reihe">${eigene.slice(0, 6).map(nuProjektKarte).join('')}</div>` : ''}
     <h3 class="nu-h">Beispiele zum Durchlaufen</h3><p class="klein grau nu-h2">Antippen – sofort in 3D. Gefällt es dir, „Als mein Projekt übernehmen“.</p>
-    <div class="nu-galerie">${NU_BEISPIELE.map((b) => `<button class="nu-bsp" data-akt="nuBeispiel" data-b="${b.id}"><span class="nu-bsp-bild">${nuBspBild(b)}</span><b>${esc(b.n)}</b>${b.u ? `<span>${esc(b.u)}</span>` : ''}</button>`).join('')}</div>
+    ${(() => { const k = (b) => `<button class="nu-bsp" data-akt="nuBeispiel" data-b="${b.id}"><span class="nu-bsp-bild">${nuBspBild(b)}</span><b>${esc(b.n)}</b>${b.u ? `<span>${esc(b.u)}</span>` : ''}</button>`;
+      return `<div class="nu-galerie">${NU_BEISPIELE.slice(0, 6).map(k).join('')}</div>${NU_BEISPIELE.length > 6 ? `<details class="nu-mehr"><summary class="nu-gross" style="cursor:pointer;list-style:none;text-align:center;padding:12px;margin-top:10px;min-height:0;display:block"><b>Alle ${NU_BEISPIELE.length} Beispiele zeigen ▾</b></summary><div class="nu-galerie" style="margin-top:10px">${NU_BEISPIELE.slice(6).map(k).join('')}</div></details>` : ''}`; })()}
     <h3 class="nu-h">Reparieren & Profi</h3>
     <div class="nu-zwei"><a class="nu-gross" href="#/arbeiten"><b>Anleitungen</b><span>Schritt für Schritt mit Material & Zeit</span></a><a class="nu-gross" href="#/markt"><b>Profi holen</b><span>Handwerker in der Nähe, Festpreis</span></a></div>
   </div>`;
